@@ -77,7 +77,7 @@ def login():
     return jsonify({'error': 'Invalid credentials'}), 401
 
 # ----------------------------------------------------------------------
-# Logout – clears the session
+
 # ----------------------------------------------------------------------
 @bp.route('/logout', methods=['GET'])
 def logout():
