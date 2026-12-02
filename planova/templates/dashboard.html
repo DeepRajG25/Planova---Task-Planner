@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Planova Dashboard{% endblock %}
+
+{% block content %}
+<h1 class="welcome">Welcome, {{ g.get('current_user', {}).username if g.get('current_user') else 'User' }}!</h1>
+<div class="stats-grid">
+  <div class="card" id="total-tasks">Total Tasks: <span class="value">…</span></div>
+  <div class="card" id="completed-tasks">Completed: <span class="value">…</span></div>
+  <div class="card" id="pending-tasks">Pending: <span class="value">…</span></div>
+  <div class="card" id="overdue-tasks">Overdue: <span class="value">…</span></div>
+</div>
+
+<canvas id="weeklyChart" width="400" height="200"></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}
+

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{% block title %}Planova{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <header class="site-header">
+        <nav>
+            <a href="/">Dashboard</a>
+            <a href="/tasks">Tasks</a>
+            <a href="/goals">Goals</a>
+            <a href="/calendar">Calendar</a>
+            <a href="/notifications">Notifications</a>
+            <a href="{{ url_for('auth.logout') }}">Logout</a>
+        </nav>
+    </header>
+    <main class="site-main">
+        {% block content %}{% endblock %}
+    </main>
+    <footer class="site-footer">
+        <p>© 2026 Planova – All rights reserved.</p>
+    </footer>
+</body>
+</html>
+

@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+instance/
+.env
+venv/
+.venv/
+planova.db
+*.sqlite3
+*.log
+.DS_Store

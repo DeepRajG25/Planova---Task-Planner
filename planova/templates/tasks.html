@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Tasks – Planova{% endblock %}
+
+{% block content %}
+<h2 class="welcome">Your Tasks</h2>
+
+<div class="task-controls">
+    <form id="new-task-form">
+        <input type="text" name="title" placeholder="Task title" required>
+        <input type="date" name="deadline">
+        <button type="submit">Add Task</button>
+    </form>
+</div>
+
+<ul id="task-list" class="task-list"></ul>
+
+<script src="{{ url_for('static', filename='js/tasks.js') }}"></script>
+{% endblock %}
+

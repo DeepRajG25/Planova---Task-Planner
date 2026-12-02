@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Planova – Sign In</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="login-page">
+    <div class="login-card">
+        <div class="brand-header">
+            <h1>Planova</h1>
+            <p class="tagline">Plan Better. Stay Focused. Achieve More.</p>
+        </div>
+
+        <form id="loginForm" class="auth-form">
+            <h2>Sign In</h2>
+            <label for="login-username">Username</label>
+            <input id="login-username" type="text" name="username" required autocomplete="username">
+            <label for="login-password">Password</label>
+            <input id="login-password" type="password" name="password" required autocomplete="current-password">
+            <button type="submit" class="btn-primary">Log In</button>
+        </form>
+
+        <form id="registerForm" class="auth-form" style="display:none;">
+            <h2>Create Account</h2>
+            <label for="reg-username">Username</label>
+            <input id="reg-username" type="text" name="username" required autocomplete="username">
+            <label for="reg-email">Email</label>
+            <input id="reg-email" type="email" name="email" required autocomplete="email">
+            <label for="reg-password">Password</label>
+            <input id="reg-password" type="password" name="password" required autocomplete="new-password">
+            <button type="submit" class="btn-primary">Create Account</button>
+        </form>
+
+        <p id="msg" class="auth-msg"></p>
+
+        <p class="auth-switch">
+            <span id="switch-text">Don't have an account?</span>
+            <a href="#" id="toggleAuth">Register</a>
+        </p>
+    </div>
+
+    <script>
+        const loginForm = document.getElementById('loginForm');
+        const registerForm = document.getElementById('registerForm');
+        const msg = document.getElementById('msg');
+        const toggleAuth = document.getElementById('toggleAuth');
+        const switchText = document.getElementById('switch-text');
+        let showingLogin = true;
+
+        toggleAuth.addEventListener('click', e => {
+            e.preventDefault();
+            showingLogin = !showingLogin;
+            loginForm.style.display = showingLogin ? 'flex' : 'none';
+            registerForm.style.display = showingLogin ? 'none' : 'flex';
+            switchText.textContent = showingLogin ? "Don't have an account?" : "Already have an account?";
+            toggleAuth.textContent = showingLogin ? "Register" : "Sign In";
+            msg.textContent = '';
+        });
+
+        loginForm.addEventListener('submit', async e => {
+            e.preventDefault();
+            msg.textContent = '';
+            const form = new FormData(loginForm);
+            const resp = await fetch('/api/auth/login', {
+                method: 'POST',
+                body: form
+            });
+            const data = await resp.json();
+            if (resp.ok) {
+                window.location = '/';
+            } else {
+                msg.className = 'auth-msg error';
+                msg.textContent = data.error || 'Login failed';
+            }
+        });
+
+        registerForm.addEventListener('submit', async e => {
+            e.preventDefault();
+            msg.textContent = '';
+            const json = {
+                username: registerForm.username.value.trim(),
+                email: registerForm.email.value.trim(),
+                password: registerForm.password.value
+            };
+            const resp = await fetch('/api/auth/register', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(json)
+            });
+            const data = await resp.json();
+            if (resp.ok) {
+                msg.className = 'auth-msg success';
+                msg.textContent = 'Account created – please sign in.';
+                registerForm.reset();
+                showingLogin = true;
+                loginForm.style.display = 'flex';
+                registerForm.style.display = 'none';
+                switchText.textContent = "Don't have an account?";
+                toggleAuth.textContent = "Register";
+            } else {
+                msg.className = 'auth-msg error';
+                msg.textContent = data.error || 'Registration failed';
+            }
+        });
+    </script>
+</body>
+</html>

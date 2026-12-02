@@ -1,0 +1,154 @@
+/* static/css/style.css */
+
+:root {
+    --primary: #1e3a8a;
+    --primary-hover: #1e40af;
+    --bg: #f5f7fa;
+    --surface: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --danger: #dc2626;
+    --success: #16a34a;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+a { color: var(--primary); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* ---- Header / Nav ---- */
+.site-header {
+    background: var(--primary);
+    padding: 0.9rem 1.5rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+.site-header nav {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: flex;
+    gap: 1.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.site-header nav a { color: #fff; font-weight: 500; }
+.site-header nav a:last-child { margin-left: auto; }
+
+/* ---- Main content area ---- */
+.site-main {
+    flex: 1;
+    width: 100%;
+    max-width: 1100px;
+    margin: 2rem auto;
+    padding: 0 1.25rem;
+}
+
+/* ---- Dashboard cards ---- */
+.welcome { margin-bottom: 1.5rem; font-size: 1.6rem; }
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+}
+.card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
+    font-size: 1rem;
+    color: var(--muted);
+}
+.card .value {
+    display: block;
+    color: var(--text);
+    font-weight: 700;
+    font-size: 1.75rem;
+    margin-top: 0.35rem;
+}
+
+/* ---- Forms & Buttons ---- */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="date"] {
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.95rem;
+    background: var(--surface);
+    color: var(--text);
+}
+button, .btn-primary {
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 0.6rem 1rem;
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+button:hover, .btn-primary:hover { background: var(--primary-hover); }
+
+/* ---- Tasks page ---- */
+.task-controls { margin-bottom: 1.5rem; }
+#new-task-form {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+#new-task-form input[name="title"] { flex: 1; min-width: 220px; }
+.task-list { list-style: none; display: flex; flex-direction: column; gap: 0.75rem; }
+.task-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.9rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+.task-item .title { flex: 1; font-weight: 500; }
+.task-item .deadline { color: var(--muted); font-size: 0.9rem; }
+.task-item .del-btn { background: var(--danger); }
+.task-item .del-btn:hover { background: #b91c1c; }
+
+/* ---- Auth / Login page ---- */
+body.login-page {
+    justify-content: center;
+    align-items: center;
+    padding: 1.5rem;
+}
+.login-card {
+    width: 100%;
+    max-width: 400px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 2rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+}
+.brand-header { text-align: center; margin-bottom: 1.5rem; }
+.brand-header h1 { color: var(--primary); font-size: 1.8rem; }
+.brand-header .tagline { color: var(--muted); font-size: 0.9rem; margin-top: 0.25rem; }
+.auth-form { display: flex; flex-direction: column; gap: 0.75rem; }
+.auth-form h2 { font-size: 1.2rem; margin-bottom: 0.25rem; }
+.auth-form label { font-size: 0.85rem; font-weight: 600; color: var(--text); }
+.auth-msg { margin-top: 1rem; font-size: 0.9rem; text-align: center; min-height: 1.2em; }
+.auth-msg.error { color: var(--danger); }
+.auth-msg.success { color: var(--success); }
+.auth-switch { margin-top: 1.25rem; text-align: center; font-size: 0.9rem; color: var(--muted); }
+
+/* ---- Footer ---- */
+.site-footer { text-align: center; padding: 1rem; font-size: 0.85rem; color: var(--muted); }

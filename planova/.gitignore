@@ -1,0 +1,10 @@
+# .gitignore
+__pycache__/
+*.pyc
+instance/
+.env
+venv/
+planova.db
+*.sqlite3
+*.log
+
