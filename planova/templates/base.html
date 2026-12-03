@@ -2,26 +2,51 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Planova{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/planova-logo.svg') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
     <header class="site-header">
         <nav>
-            <a href="/">Dashboard</a>
-            <a href="/tasks">Tasks</a>
-            <a href="/goals">Goals</a>
-            <a href="/calendar">Calendar</a>
-            <a href="/notifications">Notifications</a>
-            <a href="{{ url_for('auth.logout') }}">Logout</a>
+            <a href="/" class="brand-link">
+                <img src="{{ url_for('static', filename='img/planova-logo.svg') }}" alt="Planova" class="brand-logo">
+                <span class="brand-name">Planova</span>
+            </a>
+            <div class="nav-links">
+                <a href="/" class="{{ 'active' if request.path == '/' else '' }}">Dashboard</a>
+                <a href="/tasks" class="{{ 'active' if request.path.startswith('/tasks') else '' }}">Tasks</a>
+                <a href="/calendar" class="{{ 'active' if request.path.startswith('/calendar') else '' }}">Calendar</a>
+            </div>
+            <div class="nav-user">
+                {% if g.current_user %}
+                <span class="user-pill">{{ g.current_user.full_name or g.current_user.username }}</span>
+                {% endif %}
+                <a href="{{ url_for('auth.logout') }}" class="logout-link">Logout</a>
+            </div>
         </nav>
     </header>
     <main class="site-main">
         {% block content %}{% endblock %}
     </main>
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
     <footer class="site-footer">
-        <p>© 2026 Planova – All rights reserved.</p>
+        <p>Planova &mdash; Plan Better. Stay Focused. Achieve More.</p>
     </footer>
+    <script>
+        window.showToast = function(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('toast-hide');
+                setTimeout(() => toast.remove(), 250);
+            }, 3000);
+        };
+    </script>
 </body>
 </html>
-

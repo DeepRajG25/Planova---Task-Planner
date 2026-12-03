@@ -4,11 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Planova – Sign In</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/planova-logo.svg') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body class="login-page">
     <div class="login-card">
         <div class="brand-header">
+            <img src="{{ url_for('static', filename='img/planova-logo.svg') }}" alt="Planova Logo" class="auth-logo">
             <h1>Planova</h1>
             <p class="tagline">Plan Better. Stay Focused. Achieve More.</p>
         </div>
@@ -16,20 +18,22 @@
         <form id="loginForm" class="auth-form">
             <h2>Sign In</h2>
             <label for="login-username">Username</label>
-            <input id="login-username" type="text" name="username" required autocomplete="username">
+            <input id="login-username" type="text" name="username" placeholder="Enter your username" required autocomplete="username">
             <label for="login-password">Password</label>
-            <input id="login-password" type="password" name="password" required autocomplete="current-password">
+            <input id="login-password" type="password" name="password" placeholder="Enter your password" required autocomplete="current-password">
             <button type="submit" class="btn-primary">Log In</button>
         </form>
 
         <form id="registerForm" class="auth-form" style="display:none;">
             <h2>Create Account</h2>
+            <label for="reg-fullname">Full Name</label>
+            <input id="reg-fullname" type="text" name="full_name" placeholder="e.g. Deep Raj Gupta" required autocomplete="name">
             <label for="reg-username">Username</label>
-            <input id="reg-username" type="text" name="username" required autocomplete="username">
+            <input id="reg-username" type="text" name="username" placeholder="Choose a username" required autocomplete="username">
             <label for="reg-email">Email</label>
-            <input id="reg-email" type="email" name="email" required autocomplete="email">
+            <input id="reg-email" type="email" name="email" placeholder="you@example.com" required autocomplete="email">
             <label for="reg-password">Password</label>
-            <input id="reg-password" type="password" name="password" required autocomplete="new-password">
+            <input id="reg-password" type="password" name="password" placeholder="Create a password" required autocomplete="new-password">
             <button type="submit" class="btn-primary">Create Account</button>
         </form>
 
@@ -80,6 +84,7 @@
             e.preventDefault();
             msg.textContent = '';
             const json = {
+                full_name: registerForm.full_name.value.trim(),
                 username: registerForm.username.value.trim(),
                 email: registerForm.email.value.trim(),
                 password: registerForm.password.value

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Planova Logo">
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#1e3a8a"/>
+  <rect x="13" y="16" width="38" height="34" rx="7" fill="#ffffff" fill-opacity="0.14" stroke="#ffffff" stroke-width="2.5"/>
+  <line x1="13" y1="26" x2="51" y2="26" stroke="#ffffff" stroke-width="2.5"/>
+  <line x1="23" y1="12" x2="23" y2="20" stroke="#93c5fd" stroke-width="3" stroke-linecap="round"/>
+  <line x1="41" y1="12" x2="41" y2="20" stroke="#93c5fd" stroke-width="3" stroke-linecap="round"/>
+  <path d="M23 37 L29.5 43.5 L42 31" fill="none" stroke="#60a5fa" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+

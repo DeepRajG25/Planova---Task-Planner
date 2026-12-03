@@ -21,9 +21,10 @@ def create_app():
     from . import models
 
     # register blueprints
-    from .routes import dashboard, tasks, auth
+    from .routes import dashboard, tasks, auth, calendar
     app.register_blueprint(dashboard.bp)
     app.register_blueprint(tasks.bp, url_prefix='/api/tasks')
     app.register_blueprint(auth.bp, url_prefix='/api/auth')
+    app.register_blueprint(calendar.bp)
 
     return app

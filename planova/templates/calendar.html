@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Calendar – Planova{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="welcome">Calendar &amp; Schedule</h1>
+        <p class="subtitle">Manage events alongside task deadlines automatically synced from Tasks.</p>
+    </div>
+    <button type="button" id="add-event-btn" class="btn-primary">+ Add Event</button>
+</div>
+
+<div class="calendar-layout">
+    <section class="panel calendar-main">
+        <div class="calendar-toolbar">
+            <div class="cal-nav">
+                <button type="button" id="cal-prev" class="btn-secondary btn-sm">&larr; Prev</button>
+                <button type="button" id="cal-today" class="btn-secondary btn-sm">Today</button>
+                <button type="button" id="cal-next" class="btn-secondary btn-sm">Next &rarr;</button>
+            </div>
+            <h2 id="cal-period-label" class="cal-period-label"></h2>
+            <div class="view-switcher">
+                <button type="button" class="tab-btn active" data-view="month">Month</button>
+                <button type="button" class="tab-btn" data-view="week">Week</button>
+                <button type="button" class="tab-btn" data-view="day">Day</button>
+            </div>
+        </div>
+
+        <div class="cal-legend">
+            <span class="legend-label">Task Priority Colors:</span>
+            <span class="badge priority-critical">P1 · Critical</span>
+            <span class="badge priority-high">P2 · High</span>
+            <span class="badge priority-medium">P3 · Medium</span>
+            <span class="badge priority-low">P4 · Low</span>
+        </div>
+
+        <div id="calendar-view"></div>
+    </section>
+
+    <aside class="panel calendar-sidebar">
+        <h2 class="panel-title">Upcoming Events &amp; Deadlines</h2>
+        <ul id="upcoming-list" class="upcoming-list"></ul>
+    </aside>
+</div>
+
+<!-- Add / Edit Event Modal -->
+<div id="event-modal" class="modal" style="display:none;" role="dialog" aria-modal="true"
+    aria-labelledby="event-modal-title">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h2 id="event-modal-title">Add Event</h2>
+            <button type="button" id="close-event-modal" class="icon-btn" aria-label="Close">&times;</button>
+        </div>
+        <form id="event-form" class="modal-form">
+            <input type="hidden" name="id">
+            <label for="ev-title">Event Title *</label>
+            <input id="ev-title" type="text" name="title" placeholder="Team meeting, study block..." required>
+
+            <label for="ev-desc">Description</label>
+            <textarea id="ev-desc" name="description" rows="2" placeholder="Optional details..."></textarea>
+
+            <div class="modal-row">
+                <div>
+                    <label for="ev-start">Start *</label>
+                    <input id="ev-start" type="datetime-local" name="start" required>
+                </div>
+                <div>
+                    <label for="ev-end">End *</label>
+                    <input id="ev-end" type="datetime-local" name="end" required>
+                </div>
+            </div>
+
+            <div class="modal-row">
+                <div>
+                    <label for="ev-category">Category</label>
+                    <select id="ev-category" name="category">
+                        <option value="Work">Work</option>
+                        <option value="Personal">Personal</option>
+                        <option value="Study">Study</option>
+                        <option value="Meeting">Meeting</option>
+                        <option value="General">General</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="ev-color">Color</label>
+                    <input id="ev-color" type="color" name="color" value="#1e3a8a">
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" id="delete-event-btn" class="btn-danger"
+                    style="display:none; margin-right:auto;">Delete</button>
+                <button type="button" id="cancel-event-btn" class="btn-secondary">Cancel</button>
+                <button type="submit" class="btn-primary">Save Event</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Task Quick View Modal -->
+<div id="cal-task-modal" class="modal" style="display:none;" role="dialog" aria-modal="true">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h2 id="cal-task-title">Task</h2>
+            <button type="button" id="close-cal-task-modal" class="icon-btn" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-form">
+            <p id="cal-task-meta" class="subtitle"></p>
+            <p id="cal-task-desc"></p>
+            <div class="modal-actions">
+                <a href="/tasks" class="btn-secondary">Open in Tasks</a>
+                <button type="button" id="cal-task-complete-btn" class="btn-primary">Mark Completed</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/calendar.js') }}"></script>
+{% endblock %}

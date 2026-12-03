@@ -7,6 +7,7 @@ from . import db
 class User(db.Model):
     __tablename__ = 'users'
     id = db.Column(db.Integer, primary_key=True)
+    full_name = db.Column(db.String(120), nullable=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
@@ -39,9 +40,12 @@ class Task(db.Model):
     # optional start / deadline
     start_date = db.Column(db.DateTime, nullable=True)
     deadline = db.Column(db.DateTime, nullable=True)
-    # status & priority enums (store as strings for SQLite compatibility)
+    # status, priority & category (store as strings for SQLite compatibility)
     status = db.Column(db.String(20), default='Pending')  # Pending, In Progress, Completed, Overdue
     priority = db.Column(db.String(20), default='Medium')  # Critical, High, Medium, Low
+    category = db.Column(db.String(60), nullable=True, default='Other')
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+    completed_at = db.Column(db.DateTime, nullable=True)
     # urgency / importance for Eisenhower matrix (bool or small int)
     urgency = db.Column(db.Boolean, default=False)
     importance = db.Column(db.Boolean, default=False)

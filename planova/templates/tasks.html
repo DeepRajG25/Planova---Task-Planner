@@ -2,18 +2,173 @@
 {% block title %}Tasks – Planova{% endblock %}
 
 {% block content %}
-<h2 class="welcome">Your Tasks</h2>
-
-<div class="task-controls">
-    <form id="new-task-form">
-        <input type="text" name="title" placeholder="Task title" required>
-        <input type="date" name="deadline">
-        <button type="submit">Add Task</button>
-    </form>
+<div class="page-header">
+    <div>
+        <h1 class="welcome">Tasks</h1>
+        <p class="subtitle">Organize responsibilities by priority, category, start date, and deadline.</p>
+    </div>
 </div>
 
+<section class="panel task-controls">
+    <h2 class="panel-title">Create New Task</h2>
+    <form id="new-task-form" class="task-form-grid">
+        <div class="field field-wide">
+            <label for="new-title">Title *</label>
+            <input id="new-title" type="text" name="title" placeholder="What needs to be done?" required>
+        </div>
+        <div class="field">
+            <label for="new-priority">Priority</label>
+            <select id="new-priority" name="priority">
+                <option value="Critical">Critical (P1)</option>
+                <option value="High">High (P2)</option>
+                <option value="Medium" selected>Medium (P3)</option>
+                <option value="Low">Low (P4)</option>
+            </select>
+        </div>
+        <div class="field">
+            <label for="new-category">Category</label>
+            <select id="new-category" name="category">
+                <option value="Academics">Academics</option>
+                <option value="Personal">Personal</option>
+                <option value="Work">Work</option>
+                <option value="Projects">Projects</option>
+                <option value="Health">Health</option>
+                <option value="Other" selected>Other</option>
+                <option value="__custom__">+ Custom category...</option>
+            </select>
+            <input id="new-custom-category" type="text" name="custom_category" placeholder="Enter custom category" style="display:none; margin-top:0.35rem;">
+        </div>
+        <div class="field">
+            <label for="new-start-date">Start Date</label>
+            <input id="new-start-date" type="date" name="start_date">
+        </div>
+        <div class="field">
+            <label for="new-deadline">Deadline Date</label>
+            <input id="new-deadline" type="date" name="deadline">
+        </div>
+        <div class="field">
+            <label for="new-deadline-time">Deadline Time (optional)</label>
+            <input id="new-deadline-time" type="time" name="deadline_time">
+        </div>
+        <div class="field field-wide">
+            <label for="new-description">Description (optional)</label>
+            <input id="new-description" type="text" name="description" placeholder="Add notes or context...">
+        </div>
+        <div class="field field-action">
+            <button type="submit" class="btn-primary">Add Task</button>
+        </div>
+    </form>
+</section>
+
+<section class="panel filter-panel">
+    <div class="filter-tabs" id="filter-tabs">
+        <button type="button" class="tab-btn active" data-filter="all">All Tasks</button>
+        <button type="button" class="tab-btn" data-filter="today">Today</button>
+        <button type="button" class="tab-btn" data-filter="upcoming">Upcoming</button>
+        <button type="button" class="tab-btn" data-filter="overdue">Overdue</button>
+        <button type="button" class="tab-btn" data-filter="high_priority">High Priority</button>
+        <button type="button" class="tab-btn" data-filter="completed">Completed</button>
+    </div>
+
+    <div class="filter-row">
+        <input type="search" id="search-input" placeholder="Search tasks...">
+        <select id="priority-filter" aria-label="Filter by priority">
+            <option value="">All Priorities</option>
+            <option value="Critical">Critical (P1)</option>
+            <option value="High">High (P2)</option>
+            <option value="Medium">Medium (P3)</option>
+            <option value="Low">Low (P4)</option>
+        </select>
+        <select id="category-filter" aria-label="Filter by category">
+            <option value="">All Categories</option>
+        </select>
+        <label class="inline-label">From <input type="date" id="from-date"></label>
+        <label class="inline-label">To <input type="date" id="to-date"></label>
+        <button type="button" id="clear-dates-btn" class="btn-secondary btn-sm">Clear Dates</button>
+        <select id="sort-select" aria-label="Sort tasks">
+            <option value="urgency:desc">Sort: Most Urgent First</option>
+            <option value="created_at:desc" selected>Sort: Newest First</option>
+            <option value="created_at:asc">Sort: Oldest First</option>
+            <option value="priority:asc">Sort: Highest Priority First</option>
+            <option value="priority:desc">Sort: Lowest Priority First</option>
+            <option value="deadline:asc">Sort: Nearest Deadline First</option>
+            <option value="updated_at:desc">Sort: Recently Updated</option>
+        </select>
+    </div>
+</section>
+
+<div id="tasks-loading" class="loading-state" style="display:none;">Loading tasks...</div>
 <ul id="task-list" class="task-list"></ul>
+<p id="empty-tasks-msg" class="empty-state" style="display:none;">No tasks match your current filters.</p>
+
+<!-- Edit Task Modal -->
+<div id="edit-modal" class="modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h2 id="edit-modal-title">Edit Task</h2>
+            <button type="button" id="close-edit-modal" class="icon-btn" aria-label="Close">&times;</button>
+        </div>
+        <form id="edit-task-form" class="modal-form">
+            <input type="hidden" name="id">
+            <label for="edit-title">Title *</label>
+            <input id="edit-title" type="text" name="title" required>
+
+            <label for="edit-description">Description</label>
+            <textarea id="edit-description" name="description" rows="2"></textarea>
+
+            <div class="modal-row">
+                <div>
+                    <label for="edit-priority">Priority</label>
+                    <select id="edit-priority" name="priority">
+                        <option value="Critical">Critical (P1)</option>
+                        <option value="High">High (P2)</option>
+                        <option value="Medium">Medium (P3)</option>
+                        <option value="Low">Low (P4)</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="edit-status">Status</label>
+                    <select id="edit-status" name="status">
+                        <option value="Pending">Pending</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Completed">Completed</option>
+                    </select>
+                </div>
+            </div>
+
+            <label for="edit-category">Category</label>
+            <select id="edit-category" name="category">
+                <option value="Academics">Academics</option>
+                <option value="Personal">Personal</option>
+                <option value="Work">Work</option>
+                <option value="Projects">Projects</option>
+                <option value="Health">Health</option>
+                <option value="Other">Other</option>
+                <option value="__custom__">+ Custom category...</option>
+            </select>
+            <input id="edit-custom-category" type="text" name="custom_category" placeholder="Enter custom category" style="display:none;">
+
+            <div class="modal-row">
+                <div>
+                    <label for="edit-start-date">Start Date</label>
+                    <input id="edit-start-date" type="date" name="start_date">
+                </div>
+                <div>
+                    <label for="edit-deadline">Deadline Date</label>
+                    <input id="edit-deadline" type="date" name="deadline">
+                </div>
+            </div>
+
+            <label for="edit-deadline-time">Deadline Time (optional)</label>
+            <input id="edit-deadline-time" type="time" name="deadline_time">
+
+            <div class="modal-actions">
+                <button type="button" id="cancel-edit-btn" class="btn-secondary">Cancel</button>
+                <button type="submit" class="btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 <script src="{{ url_for('static', filename='js/tasks.js') }}"></script>
 {% endblock %}
-

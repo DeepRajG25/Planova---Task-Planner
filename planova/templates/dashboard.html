@@ -2,17 +2,129 @@
 {% block title %}Planova Dashboard{% endblock %}
 
 {% block content %}
-<h1 class="welcome">Welcome, {{ g.get('current_user', {}).username if g.get('current_user') else 'User' }}!</h1>
-<div class="stats-grid">
-  <div class="card" id="total-tasks">Total Tasks: <span class="value">…</span></div>
-  <div class="card" id="completed-tasks">Completed: <span class="value">…</span></div>
-  <div class="card" id="pending-tasks">Pending: <span class="value">…</span></div>
-  <div class="card" id="overdue-tasks">Overdue: <span class="value">…</span></div>
+<div class="page-header">
+    <div>
+        <h1 class="welcome">Welcome — {{ (g.current_user.full_name or g.current_user.username) if g.current_user else 'User' }}</h1>
+        <p class="subtitle" id="current-date"></p>
+    </div>
+    <div class="quick-actions">
+        <a href="/tasks" class="btn-primary">+ Manage Tasks</a>
+        <a href="/calendar" class="btn-secondary">Open Calendar</a>
+    </div>
 </div>
 
-<canvas id="weeklyChart" width="400" height="200"></canvas>
+<div class="stats-grid">
+    <div class="card stat-card" id="total-tasks">Total Tasks <span class="value">…</span></div>
+    <div class="card stat-card" id="completed-tasks">Completed <span class="value">…</span></div>
+    <div class="card stat-card" id="pending-tasks">Pending <span class="value">…</span></div>
+    <div class="card stat-card stat-danger" id="overdue-tasks">Overdue <span class="value">…</span></div>
+    <div class="card stat-card stat-critical" id="critical-tasks">Critical Priority <span class="value">…</span></div>
+    <div class="card stat-card stat-high" id="high-tasks">High Priority <span class="value">…</span></div>
+</div>
+
+<div class="dashboard-grid">
+    <section class="panel">
+        <div class="panel-header-row">
+            <h2 class="panel-title">Today's Focus</h2>
+            <a href="/tasks" class="panel-link">View all</a>
+        </div>
+        <ul id="todays-focus-list" class="dash-task-list"></ul>
+        <p id="todays-focus-empty" class="empty-state" style="display:none;">No active tasks to focus on right now. Create a task to get started.</p>
+    </section>
+
+    <section class="panel">
+        <div class="panel-header-row">
+            <h2 class="panel-title">Upcoming Deadlines</h2>
+            <a href="/calendar" class="panel-link">Calendar</a>
+        </div>
+        <ul id="upcoming-deadlines-list" class="dash-task-list"></ul>
+        <p id="upcoming-deadlines-empty" class="empty-state" style="display:none;">No upcoming deadlines scheduled.</p>
+    </section>
+
+    <section class="panel">
+        <h2 class="panel-title">Priority Overview</h2>
+        <div id="priority-overview" class="priority-overview"></div>
+        <p id="priority-overview-empty" class="empty-state" style="display:none;">Add tasks to see your priority breakdown.</p>
+    </section>
+
+    <section class="panel">
+        <h2 class="panel-title">Weekly Productivity Overview</h2>
+        <div id="weekly-chart-wrap">
+            <canvas id="weeklyChart" width="400" height="190"></canvas>
+        </div>
+        <p id="weekly-empty-msg" class="empty-state" style="display:none;">No tasks completed in the last 7 days yet. Complete a task to track your weekly progress.</p>
+    </section>
+</div>
+
+<!-- Dashboard Task Details / Edit Modal -->
+<div id="dash-task-modal" class="modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="dash-modal-title">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h2 id="dash-modal-title">Task Details</h2>
+            <button type="button" id="close-dash-modal" class="icon-btn" aria-label="Close">&times;</button>
+        </div>
+        <form id="dash-task-form" class="modal-form">
+            <input type="hidden" name="id">
+            <label for="dash-edit-title">Title *</label>
+            <input id="dash-edit-title" type="text" name="title" required>
+
+            <label for="dash-edit-description">Description</label>
+            <textarea id="dash-edit-description" name="description" rows="2"></textarea>
+
+            <div class="modal-row">
+                <div>
+                    <label for="dash-edit-priority">Priority</label>
+                    <select id="dash-edit-priority" name="priority">
+                        <option value="Critical">Critical (P1)</option>
+                        <option value="High">High (P2)</option>
+                        <option value="Medium">Medium (P3)</option>
+                        <option value="Low">Low (P4)</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="dash-edit-status">Status</label>
+                    <select id="dash-edit-status" name="status">
+                        <option value="Pending">Pending</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Completed">Completed</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="modal-row">
+                <div>
+                    <label for="dash-edit-category">Category</label>
+                    <select id="dash-edit-category" name="category">
+                        <option value="Academics">Academics</option>
+                        <option value="Personal">Personal</option>
+                        <option value="Work">Work</option>
+                        <option value="Projects">Projects</option>
+                        <option value="Health">Health</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="dash-edit-deadline">Deadline Date</label>
+                    <input id="dash-edit-deadline" type="date" name="deadline">
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" id="cancel-dash-modal" class="btn-secondary">Cancel</button>
+                <button type="submit" class="btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const dateEl = document.getElementById('current-date');
+    if (dateEl) {
+        dateEl.textContent = new Date().toLocaleDateString(undefined, {
+            weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+        });
+    }
+</script>
 <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
 {% endblock %}
-
