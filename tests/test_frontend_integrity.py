@@ -86,6 +86,14 @@ class FrontendAndIntegrityTestCase(unittest.TestCase):
                 'improvement-areas-group', 'feedback-suggestions', 'recommendation-group',
                 'feedback-anonymous', 'submit-feedback-btn',
             ],
+            '/profile': [
+                'profile-display-name', 'profile-display-username', 'profile-display-email',
+                'profile-display-dob', 'profile-form', 'profile-full-name', 'profile-username',
+                'profile-email', 'profile-dob', 'save-profile-btn', 'delete-account-btn',
+                'delete-account-modal', 'delete-modal-title', 'delete-modal-message',
+                'delete-confirm-password', 'cancel-delete-modal-btn', 'confirm-delete-account-btn',
+                'account-deleted-modal', 'deleted-success-title', 'deleted-success-message',
+            ],
             '/admin/feedback': [
                 'trend-granularity', 'refresh-analytics-btn', 'metric-overall-avg',
                 'metric-total-responses', 'metric-ease-avg', 'metric-features-avg',

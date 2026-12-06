@@ -63,6 +63,7 @@ Many to-do apps either oversimplify work into flat lists or overwhelm users with
 - **Calendar & Scheduling (`/calendar` & `/api/calendar/`):** Month, Week, and Day views; standalone `CalendarEvent` CRUD with hex color validation; automatic live rendering of tasks with deadlines.
 - **Header Notification Center (`/api/notifications/`):** Bell icon and unread count badge beside `Logout`, dropdown panel with title, description, timestamp, read/unread styling, individual mark-as-read, Mark All as Read, empty/loading/error states, and deduplicated event generation.
 - **Feedback & Suggestions (`/feedback` & `/api/feedback/`):** Overall Experience rating (1–5 stars) plus **three** individual rating criteria (**Ease of Use**, **Features**, **Performance**), multi-select liked features and improvement areas with `Other` inputs, feature suggestion box, `Yes`/`Maybe`/`No` recommendation, anonymous submission mode, and duplicate-submission prevention.
+- **Profile & Account Settings (`/profile` & `/api/profile/`):** Manage Full Name, Username, Email, and Date of Birth with tailored success/error popups and password-confirmed permanent account deletion.
 - **Admin Feedback Analytics (`/admin/feedback` & `/api/admin/feedback/analytics`):** Role-protected (`@admin_required`) dashboard with 5 summary cards, 4 dynamic Chart.js visualizations (star distribution, trends over time, most appreciated features, most requested improvements), and paginated comments that strictly mask identity for anonymous entries.
 
 ---
@@ -425,6 +426,11 @@ python backend/app.py
   }
   ```
 - `GET /api/admin/feedback/analytics?granularity=day|week|month&page=1&per_page=10` — Admin-only (`401` if unauthenticated, `403` if non-admin)
+
+### Profile & Account Settings (`/profile`, `/api/profile`)
+- `GET /api/profile/` — Returns current user's profile (`full_name`, `username`, `email`, `date_of_birth`)
+- `PATCH /api/profile/` — Updates profile fields with validation, uniqueness checks, and idempotency protection
+- `DELETE /api/profile/` — Verifies password confirmation, deletes user and owned data, anonymizes feedback, and invalidates session
 
 ---
 

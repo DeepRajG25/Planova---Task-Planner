@@ -45,13 +45,14 @@ def create_app(test_config: dict | None = None):
     from . import models  # noqa: F401
 
     # Register blueprints
-    from .routes import admin, auth, calendar, dashboard, feedback, notifications, tasks
+    from .routes import admin, auth, calendar, dashboard, feedback, notifications, profile, tasks
     app.register_blueprint(dashboard.bp)
     app.register_blueprint(tasks.bp, url_prefix='/api/tasks')
     app.register_blueprint(auth.bp, url_prefix='/api/auth')
     app.register_blueprint(calendar.bp)
     app.register_blueprint(notifications.bp, url_prefix='/api/notifications')
     app.register_blueprint(feedback.bp)
+    app.register_blueprint(profile.bp)
     app.register_blueprint(admin.bp)
 
     # Centralized JSON & HTML error handlers
