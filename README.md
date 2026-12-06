@@ -551,3 +551,12 @@ Planova uses Jinja2 templates and static CSS/JS assets with no JS bundler compil
 - Add light/dark theme switching persisted to `User.theme`.
 - Add CSV/JSON export on the Admin Feedback Analytics dashboard.
 - Add optional email or Web Push delivery for urgent task deadline notifications.
+
+---
+
+## Author & Contact
+
+- **Developed by:** Deep Raj Gupta
+- **Gmail:** [deeprajgp25@gmail.com](mailto:deeprajgp25@gmail.com)
+- **GitHub:** [https://github.com/DeepRajG25](https://github.com/DeepRajG25)
+- **LinkedIn:** [https://www.linkedin.com/in/deep-raj-gupta/](https://www.linkedin.com/in/deep-raj-gupta/)
