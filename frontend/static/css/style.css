@@ -1053,6 +1053,24 @@ body.login-page {
 }
 .footer-owner strong { color: var(--text-secondary); }
 .footer-sep { color: var(--border-strong); }
+.footer-icon-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    color: var(--text-secondary);
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.footer-icon-link:hover {
+    color: #fff;
+    border-color: var(--primary);
+    background: var(--surface-hover);
+    text-decoration: none;
+}
 .login-footer { border-top: none; margin-top: 1rem; }
 
 @media (max-width: 960px) {
