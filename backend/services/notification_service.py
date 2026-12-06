@@ -1,7 +1,8 @@
 from datetime import datetime, timedelta
 from sqlalchemy.exc import IntegrityError
 from .. import db
-from ..models import Notification, Task, utcnow_naive
+from ..models import BirthdayReminder, Notification, Task, utcnow_naive
+from .calendar_service import get_user_today, next_birthday_occurrence, parse_reminder_days_json
 
 
 def notification_to_dict(notif: Notification) -> dict:
@@ -124,9 +125,57 @@ def notify_task_completion_milestone(user_id: int) -> None:
         )
 
 
+def sync_birthday_notifications(user_id: int) -> None:
+    """Generate idempotent birthday reminder notifications respecting user timezone & preferences."""
+    user_today = get_user_today(user_id)
+    birthdays = BirthdayReminder.query.filter_by(user_id=user_id).all()
+    if not birthdays:
+        return
+
+    created_any = False
+    for b in birthdays:
+        occ_date, days_left = next_birthday_occurrence(b.date_of_birth, user_today)
+        prefs = parse_reminder_days_json(b.reminder_days)
+        if days_left not in prefs:
+            continue
+
+        dedupe = f'birthday-{b.id}-{occ_date.isoformat()}-d{days_left}'
+        if Notification.query.filter_by(user_id=user_id, dedupe_key=dedupe).first():
+            continue
+
+        if days_left == 0:
+            title = f"🎂 Today is {b.person_name}'s Birthday!"
+            desc = f"Celebrate and wish {b.person_name} a happy birthday today ({occ_date.strftime('%b %d')})."
+        elif days_left == 1:
+            title = f"🎂 {b.person_name}'s Birthday is Tomorrow"
+            desc = f"Reminder: {b.person_name}'s birthday is in 1 day ({occ_date.strftime('%b %d')})."
+        else:
+            title = f"🎂 Upcoming Birthday: {b.person_name}"
+            desc = f"Reminder: {b.person_name}'s birthday is in {days_left} days ({occ_date.strftime('%b %d')})."
+
+        notif = create_notification(
+            user_id=user_id,
+            title=title,
+            description=desc,
+            category='birthday',
+            link='/calendar',
+            dedupe_key=dedupe,
+            commit=False,
+        )
+        if notif:
+            created_any = True
+
+    if created_any:
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+
+
 def list_user_notifications(user_id: int, limit: int = 20) -> dict:
-    """Sync real task deadline alerts and return latest notifications + unread count."""
+    """Sync real task deadline & birthday alerts and return latest notifications + unread count."""
     sync_task_deadline_notifications(user_id)
+    sync_birthday_notifications(user_id)
     capped_limit = max(1, min(int(limit), 50))
     items = (
         Notification.query.filter_by(user_id=user_id)

@@ -478,6 +478,17 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .btn-secondary:hover:not(:disabled) { background: var(--surface-hover); text-decoration: none; }
 .btn-danger { background: #dc2626; color: #fff; }
 .btn-danger:hover:not(:disabled) { background: #b91c1c; }
+.btn-birthday {
+    background: rgba(234, 179, 8, 0.16);
+    color: #fde047;
+    border: 1px solid rgba(234, 179, 8, 0.55);
+}
+.btn-birthday:hover:not(:disabled) {
+    background: rgba(234, 179, 8, 0.28);
+    border-color: #facc15;
+    color: #fef08a;
+    text-decoration: none;
+}
 .btn-sm { padding: 0.38rem 0.72rem; font-size: 0.84rem; }
 .icon-btn {
     background: transparent;
@@ -665,6 +676,48 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 .cal-item:hover { background: var(--surface-hover); }
 .cal-item-completed { opacity: 0.6; text-decoration: line-through; }
+.cal-item-birthday {
+    background: rgba(234, 179, 8, 0.14);
+    color: #fef08a;
+    border-left-color: #eab308;
+}
+.cal-item-birthday:hover { background: rgba(234, 179, 8, 0.24); }
+.badge-birthday {
+    background: rgba(234, 179, 8, 0.18);
+    color: #fde047;
+    border-color: rgba(234, 179, 8, 0.45);
+}
+.badge-recurring {
+    background: rgba(234, 179, 8, 0.12);
+    color: #fcd34d;
+    border-color: rgba(234, 179, 8, 0.35);
+    font-size: 0.7rem;
+}
+.day-item-card.is-birthday,
+.upcoming-item.is-birthday {
+    background: rgba(234, 179, 8, 0.08);
+    border-color: rgba(234, 179, 8, 0.35);
+}
+.day-item-card.is-birthday:hover,
+.upcoming-item.is-birthday:hover {
+    background: rgba(234, 179, 8, 0.16);
+}
+.upcoming-bday-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+}
+.modal-birthday-card { border-color: rgba(234, 179, 8, 0.45); }
+.field-hint { font-size: 0.78rem; color: var(--muted); margin-top: -0.25rem; }
+.choice-pill-gold:has(input:checked) {
+    border-color: #eab308;
+    background: rgba(234, 179, 8, 0.2);
+    color: #fef08a;
+}
+.bday-view-badges { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.bday-view-reminders { font-size: 0.88rem; color: var(--text-secondary); }
+.bday-view-notes { font-size: 0.92rem; color: var(--text); white-space: pre-wrap; }
 .cal-legend {
     display: flex;
     align-items: center;

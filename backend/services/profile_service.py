@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from werkzeug.security import check_password_hash
 from .. import db
 from ..errors import AppError
-from ..models import CalendarEvent, Feedback, FocusSession, Goal, Note, Notification, Task, User
+from ..models import BirthdayReminder, CalendarEvent, Feedback, FocusSession, Goal, Note, Notification, Task, User
 from ..validators import sanitize_text, validate_email
 from .auth_service import VALID_AVATARS
 
@@ -207,6 +207,7 @@ def delete_account(user_id: int, data: dict) -> dict:
             synchronize_session=False,
         )
         CalendarEvent.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+        BirthdayReminder.query.filter_by(user_id=user.id).delete(synchronize_session=False)
         Task.query.filter_by(user_id=user.id).delete(synchronize_session=False)
         Goal.query.filter_by(user_id=user.id).delete(synchronize_session=False)
         Notification.query.filter_by(user_id=user.id).delete(synchronize_session=False)

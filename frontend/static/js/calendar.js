@@ -4,6 +4,7 @@
  * - Monthly, Weekly, and Daily views with Prev / Today / Next navigation
  * - Standalone CalendarEvent CRUD (Add / Edit / Delete)
  * - Automatic live display of Tasks with deadlines (no duplicate entries)
+ * - Yearly recurring Birthday Reminders with cake icon, gold indicator, and detail/edit/delete modals
  */
 
 const calState = {
@@ -11,6 +12,15 @@ const calState = {
     currentDate: new Date(),
     items: [],
     selectedTask: null,
+    selectedBirthday: null,
+    savingBirthday: false,
+};
+
+const REMINDER_LABELS = {
+    0: 'On the birthday',
+    1: '1 day before',
+    3: '3 days before',
+    7: '7 days before',
 };
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -45,6 +55,34 @@ function bindCalendarControls() {
         document.getElementById('cal-task-modal').style.display = 'none';
     });
     document.getElementById('cal-task-complete-btn').addEventListener('click', completeSelectedTask);
+
+    // Birthday modal controls
+    document.getElementById('add-birthday-btn').addEventListener('click', () => openBirthdayModal(null));
+    document.getElementById('close-birthday-modal').addEventListener('click', closeBirthdayModal);
+    document.getElementById('cancel-birthday-btn').addEventListener('click', closeBirthdayModal);
+    document.getElementById('birthday-form').addEventListener('submit', saveBirthday);
+    document.getElementById('delete-birthday-btn').addEventListener('click', () => {
+        const id = document.getElementById('birthday-form').id.value;
+        if (id) deleteBirthdayById(id);
+    });
+
+    // Birthday detail modal controls
+    document.getElementById('close-bday-view-modal').addEventListener('click', closeBirthdayViewModal);
+    document.getElementById('bday-view-close-btn').addEventListener('click', closeBirthdayViewModal);
+    document.getElementById('bday-view-edit-btn').addEventListener('click', () => {
+        const current = calState.selectedBirthday;
+        closeBirthdayViewModal();
+        if (current) openBirthdayModal(current);
+    });
+    document.getElementById('bday-view-delete-btn').addEventListener('click', () => {
+        if (calState.selectedBirthday) {
+            deleteBirthdayById(calState.selectedBirthday.birthday_id);
+        }
+    });
+
+    // Set max birth date to today
+    const dobInput = document.getElementById('bday-dob');
+    if (dobInput) dobInput.max = toYMD(new Date());
 }
 
 function shiftPeriod(delta) {
@@ -136,6 +174,12 @@ function renderCurrentView(start, end) {
     else renderDayView(container, calState.currentDate);
 }
 
+function openCalendarItem(item) {
+    if (item.source === 'event') openEventModal(item);
+    else if (item.source === 'birthday') openBirthdayView(item);
+    else openTaskPreview(item);
+}
+
 function renderMonthOrWeekGrid(container, start, end, isMonth) {
     const grid = document.createElement('div');
     grid.className = isMonth ? 'cal-grid cal-month' : 'cal-grid cal-week';
@@ -175,14 +219,23 @@ function renderMonthOrWeekGrid(container, start, end, isMonth) {
             const pill = document.createElement('button');
             pill.type = 'button';
             const completedClass = (item.source === 'task' && item.status === 'Completed') ? ' cal-item-completed' : '';
-            pill.className = `cal-item ${item.source === 'task' ? 'cal-item-task' : 'cal-item-event'}${completedClass}`;
+            const sourceClass = item.source === 'birthday'
+                ? 'cal-item-birthday'
+                : (item.source === 'task' ? 'cal-item-task' : 'cal-item-event');
+            pill.className = `cal-item ${sourceClass}${completedClass}`;
             pill.style.borderLeftColor = item.color || '#1e3a8a';
-            const prefix = item.source === 'task' ? '✓ ' : '';
-            pill.textContent = `${prefix}${item.title}`;
+
+            if (item.source === 'birthday') {
+                pill.textContent = `🎂 ${item.person_name || item.title}`;
+            } else if (item.source === 'task') {
+                pill.textContent = `✓ ${item.title}`;
+            } else {
+                pill.textContent = item.title;
+            }
+
             pill.addEventListener('click', e => {
                 e.stopPropagation();
-                if (item.source === 'event') openEventModal(item);
-                else openTaskPreview(item);
+                openCalendarItem(item);
             });
             list.appendChild(pill);
         });
@@ -214,33 +267,38 @@ function renderDayView(container, day) {
     if (!items.length) {
         const empty = document.createElement('p');
         empty.className = 'empty-state';
-        empty.textContent = 'No events or task deadlines scheduled for this day.';
+        empty.textContent = 'No events, task deadlines, or birthdays scheduled for this day.';
         wrap.appendChild(empty);
     } else {
         const ul = document.createElement('ul');
         ul.className = 'day-item-list';
         items.forEach(item => {
             const li = document.createElement('li');
-            li.className = 'day-item-card';
+            li.className = `day-item-card${item.source === 'birthday' ? ' is-birthday' : ''}`;
             li.style.borderLeftColor = item.color || '#1e3a8a';
             const timeLabel = formatItemTime(item);
+            const displayTitle = item.source === 'birthday' ? `🎂 ${item.title}` : item.title;
+            const badgeText = item.source === 'birthday' ? 'Yearly Birthday' : (item.category || item.source);
             li.innerHTML = `
                 <div class="day-item-main">
-                    <strong>${escapeHtml(item.title)}</strong>
-                    <span class="badge">${escapeHtml(item.category || item.source)}</span>
+                    <strong>${escapeHtml(displayTitle)}</strong>
+                    <span class="badge${item.source === 'birthday' ? ' badge-birthday' : ''}">${escapeHtml(badgeText)}</span>
                 </div>
                 <div class="day-item-sub">${escapeHtml(timeLabel)}</div>
                 ${item.description ? `<p class="task-desc">${escapeHtml(item.description)}</p>` : ''}
             `;
-            li.addEventListener('click', () => {
-                if (item.source === 'event') openEventModal(item);
-                else openTaskPreview(item);
-            });
+            li.addEventListener('click', () => openCalendarItem(item));
             ul.appendChild(li);
         });
         wrap.appendChild(ul);
     }
     container.appendChild(wrap);
+}
+
+function formatDaysRemaining(days) {
+    if (days === 0) return 'Today';
+    if (days === 1) return 'In 1 day';
+    return `In ${days} days`;
 }
 
 function renderUpcoming(items) {
@@ -252,21 +310,43 @@ function renderUpcoming(items) {
     }
     items.forEach(item => {
         const li = document.createElement('li');
-        li.className = 'upcoming-item';
+        li.className = `upcoming-item${item.source === 'birthday' ? ' is-birthday' : ''}`;
         li.style.borderLeftColor = item.color || '#1e3a8a';
-        li.innerHTML = `
-            <div class="upcoming-title">${item.source === 'task' ? 'Task: ' : ''}${escapeHtml(item.title)}</div>
-            <div class="upcoming-time">${escapeHtml(formatItemTime(item))}</div>
-        `;
-        li.addEventListener('click', () => {
-            if (item.source === 'event') openEventModal(item);
-            else openTaskPreview(item);
-        });
+
+        if (item.source === 'birthday') {
+            const occDate = formatShortCalendarDate(item.occurrence_date || item.start.slice(0, 10));
+            const daysText = formatDaysRemaining(Number(item.days_remaining ?? 0));
+            li.innerHTML = `
+                <div class="upcoming-bday-head">
+                    <span class="upcoming-title">🎂 ${escapeHtml(item.person_name || item.title)}</span>
+                    <span class="badge badge-recurring">Yearly</span>
+                </div>
+                <div class="upcoming-time">${escapeHtml(occDate)} &middot; <strong>${escapeHtml(daysText)}</strong></div>
+            `;
+        } else {
+            li.innerHTML = `
+                <div class="upcoming-title">${item.source === 'task' ? 'Task: ' : ''}${escapeHtml(item.title)}</div>
+                <div class="upcoming-time">${escapeHtml(formatItemTime(item))}</div>
+            `;
+        }
+
+        li.addEventListener('click', () => openCalendarItem(item));
         ul.appendChild(li);
     });
 }
 
+function formatShortCalendarDate(ymd) {
+    if (!ymd) return '';
+    const [y, m, d] = ymd.split('-').map(Number);
+    const dt = new Date(y, (m || 1) - 1, d || 1);
+    return dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
 function formatItemTime(item) {
+    if (item.source === 'birthday') {
+        const occ = formatShortCalendarDate(item.occurrence_date || item.start.slice(0, 10));
+        return `${occ} · Repeats yearly`;
+    }
     const start = new Date(item.start);
     const dateStr = start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     if (item.source === 'task') {
@@ -349,6 +429,161 @@ async function deleteCurrentEvent() {
     }
 }
 
+function openBirthdayModal(bdayItem) {
+    const modal = document.getElementById('birthday-modal');
+    const form = document.getElementById('birthday-form');
+    const titleEl = document.getElementById('birthday-modal-title');
+    const delBtn = document.getElementById('delete-birthday-btn');
+    const errEl = document.getElementById('birthday-form-error');
+    if (errEl) {
+        errEl.textContent = '';
+        errEl.style.display = 'none';
+    }
+
+    const checkboxes = form.querySelectorAll('input[name="reminder_days"]');
+    if (bdayItem) {
+        titleEl.textContent = '🎂 Edit Birthday';
+        form.id.value = bdayItem.birthday_id || bdayItem.id;
+        form.person_name.value = bdayItem.person_name || '';
+        form.date_of_birth.value = bdayItem.date_of_birth || '';
+        form.notes.value = bdayItem.notes || '';
+        const selected = new Set((bdayItem.reminder_days || [0]).map(Number));
+        checkboxes.forEach(cb => {
+            cb.checked = selected.has(Number(cb.value));
+        });
+        delBtn.style.display = 'inline-block';
+    } else {
+        titleEl.textContent = '🎂 Add Birthday';
+        form.reset();
+        form.id.value = '';
+        checkboxes.forEach(cb => {
+            cb.checked = Number(cb.value) === 0;
+        });
+        delBtn.style.display = 'none';
+    }
+    modal.style.display = 'flex';
+}
+
+function closeBirthdayModal() {
+    document.getElementById('birthday-modal').style.display = 'none';
+}
+
+function openBirthdayView(item) {
+    calState.selectedBirthday = item;
+    document.getElementById('bday-view-title').textContent = `🎂 ${item.person_name}'s Birthday`;
+    document.getElementById('bday-view-countdown').textContent = formatDaysRemaining(Number(item.days_remaining ?? 0));
+
+    const dobText = formatShortCalendarDate(item.date_of_birth);
+    const nextText = formatShortCalendarDate(item.occurrence_date || item.start.slice(0, 10));
+    document.getElementById('bday-view-meta').textContent = `Date of Birth: ${dobText} · Next Celebration: ${nextText}`;
+
+    const prefs = (item.reminder_days || [0]).map(d => REMINDER_LABELS[d] || `${d} days before`);
+    document.getElementById('bday-view-reminders').textContent = `Reminders: ${prefs.join(', ')}`;
+
+    const notesEl = document.getElementById('bday-view-notes');
+    notesEl.textContent = item.notes || 'No notes added.';
+    notesEl.className = item.notes ? 'bday-view-notes' : 'bday-view-notes muted-italic';
+
+    document.getElementById('birthday-view-modal').style.display = 'flex';
+}
+
+function closeBirthdayViewModal() {
+    document.getElementById('birthday-view-modal').style.display = 'none';
+}
+
+async function saveBirthday(e) {
+    e.preventDefault();
+    if (calState.savingBirthday) return;
+
+    const form = e.target;
+    const errEl = document.getElementById('birthday-form-error');
+    const saveBtn = document.getElementById('save-birthday-btn');
+    const id = form.id.value;
+
+    const personName = form.person_name.value.trim();
+    const dob = form.date_of_birth.value;
+    const reminderDays = Array.from(form.querySelectorAll('input[name="reminder_days"]:checked'))
+        .map(cb => Number(cb.value));
+    const notes = form.notes.value.trim() || null;
+
+    const showErr = (msg) => {
+        if (errEl) {
+            errEl.textContent = msg;
+            errEl.style.display = 'block';
+        }
+    };
+
+    if (!personName) return showErr("Person's name is required.");
+    if (!dob) return showErr('Date of birth is required.');
+    if (dob > toYMD(new Date())) return showErr('Date of birth cannot be in the future.');
+    if (!reminderDays.length) return showErr('Please select at least one reminder preference.');
+
+    if (errEl) {
+        errEl.textContent = '';
+        errEl.style.display = 'none';
+    }
+
+    calState.savingBirthday = true;
+    if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Saving...';
+    }
+
+    try {
+        const url = id ? `/api/calendar/birthdays/${id}` : '/api/calendar/birthdays';
+        const method = id ? 'PATCH' : 'POST';
+        const resp = await fetch(url, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                person_name: personName,
+                date_of_birth: dob,
+                reminder_days: reminderDays,
+                notes,
+            }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+            showErr(data.error || 'Could not save birthday reminder.');
+            if (typeof showToast === 'function') showToast(data.error || 'Could not save birthday.', 'error');
+            return;
+        }
+        closeBirthdayModal();
+        if (typeof showToast === 'function') {
+            showToast(id ? 'Birthday reminder updated!' : 'Birthday reminder added!', 'success');
+        }
+        refreshCalendar();
+    } catch (err) {
+        console.error('Failed to save birthday:', err);
+        showErr('Network error while saving birthday.');
+    } finally {
+        calState.savingBirthday = false;
+        if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Save Birthday';
+        }
+    }
+}
+
+async function deleteBirthdayById(birthdayId) {
+    if (!birthdayId || !confirm('Delete this birthday reminder?')) return;
+    try {
+        const resp = await fetch(`/api/calendar/birthdays/${birthdayId}`, { method: 'DELETE' });
+        if (!resp.ok) {
+            const data = await resp.json().catch(() => ({}));
+            if (typeof showToast === 'function') showToast(data.error || 'Failed to delete birthday.', 'error');
+            return;
+        }
+        closeBirthdayModal();
+        closeBirthdayViewModal();
+        if (typeof showToast === 'function') showToast('Birthday reminder deleted.', 'success');
+        refreshCalendar();
+    } catch (err) {
+        console.error('Failed to delete birthday:', err);
+        if (typeof showToast === 'function') showToast('Failed to delete birthday.', 'error');
+    }
+}
+
 function openTaskPreview(item) {
     calState.selectedTask = item;
     document.getElementById('cal-task-title').textContent = item.title;
@@ -377,4 +612,3 @@ function escapeHtml(str) {
     div.appendChild(document.createTextNode(String(str ?? '')));
     return div.innerHTML;
 }
-

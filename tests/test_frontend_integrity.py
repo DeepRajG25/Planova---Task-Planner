@@ -77,8 +77,11 @@ class FrontendAndIntegrityTestCase(unittest.TestCase):
             ],
             '/calendar': [
                 'cal-prev', 'cal-today', 'cal-next', 'cal-period-label', 'calendar-view',
-                'upcoming-list', 'add-event-btn', 'event-modal', 'event-form', 'delete-event-btn',
-                'cal-task-modal', 'cal-task-complete-btn',
+                'upcoming-list', 'add-event-btn', 'add-birthday-btn', 'event-modal', 'event-form',
+                'delete-event-btn', 'cal-task-modal', 'cal-task-complete-btn',
+                'birthday-modal', 'birthday-form', 'bday-person-name', 'bday-dob',
+                'bday-reminders-group', 'bday-notes', 'save-birthday-btn',
+                'birthday-view-modal', 'bday-view-title', 'bday-view-edit-btn', 'bday-view-delete-btn',
             ],
             '/feedback': [
                 'feedback-form', 'overall-rating-group', 'ease_of_use_rating-group',

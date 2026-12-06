@@ -38,6 +38,7 @@ class User(db.Model):
     notifications = db.relationship('Notification', backref='owner', lazy='dynamic')
     focus_sessions = db.relationship('FocusSession', backref='owner', lazy='dynamic')
     feedback_entries = db.relationship('Feedback', backref='owner', lazy='dynamic')
+    birthdays = db.relationship('BirthdayReminder', backref='owner', lazy='dynamic')
 
     def __repr__(self):
         return f'<User {self.username}>'
@@ -199,6 +200,29 @@ class FocusSession(db.Model):
 
     def __repr__(self):
         return f'<FocusSession {self.duration_seconds}s>'
+
+
+# ---------------------------------------------------------------------------
+# BirthdayReminder model – yearly recurring birthday reminders
+# ---------------------------------------------------------------------------
+class BirthdayReminder(db.Model):
+    __tablename__ = 'birthday_reminders'
+    __table_args__ = (
+        db.Index('ix_birthday_reminders_user_id', 'user_id'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    person_name = db.Column(db.String(120), nullable=False)
+    date_of_birth = db.Column(db.Date, nullable=False)
+    notes = db.Column(db.Text, nullable=True)
+    # JSON array of integer day offsets from {0, 1, 3, 7}
+    reminder_days = db.Column(db.Text, nullable=False, default='[0]')
+    created_at = db.Column(db.DateTime, default=utcnow_naive, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utcnow_naive, onupdate=utcnow_naive, nullable=False)
+
+    def __repr__(self):
+        return f'<BirthdayReminder {self.person_name} {self.date_of_birth}>'
 
 
 # ---------------------------------------------------------------------------

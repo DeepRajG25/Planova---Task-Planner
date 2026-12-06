@@ -36,7 +36,7 @@
 | :--- | :--- |
 | **📊 Smart Dashboard** | Live task counts, **Today's Focus** (top 5 urgency-ranked active tasks), **Upcoming Deadlines** (48h warning), **Priority Overview**, and a 7-day **Weekly Productivity** Chart.js bar chart. |
 | **✅ Task Manager** | Full CRUD, 4 priorities (`P1 Critical` → `P4 Low`), custom categories, date validation (`deadline >= start_date`), quick filter tabs, date-range filtering, search, and multi-mode sorting. |
-| **📅 Calendar Sync** | Month, Week, and Day views combining standalone `CalendarEvent` items with live task deadlines (zero duplicate DB rows). |
+| **📅 Calendar Sync** | Month, Week, and Day views combining standalone `CalendarEvent` items, yearly recurring **Birthday Reminders** (`🎂`), and live task deadlines. |
 | **🔔 Notification Center** | Header bell & unread badge beside `Logout`, read/unread states, **Mark All as Read**, and deduplicated alerts for overdue/due-soon tasks and completion milestones. |
 | **💬 Feedback & Suggestions** | **Overall Experience** (1–5★) + **3 criteria** (**Ease of Use**, **Features**, **Performance**), multi-select likes/improvements, suggestions, `Yes/Maybe/No` recommendation, anonymous mode, and duplicate prevention. |
 | **📈 Admin Analytics** | Role-protected (`@admin_required`) dashboard with 5 summary cards, 4 Chart.js charts (star distribution, trends, top likes, top improvements), and paginated anonymous-safe comments. |
@@ -148,13 +148,13 @@ flask promote-admin <username>
 | **Auth** | `POST /api/auth/register`, `POST /api/auth/login`, `GET/POST /api/auth/logout` |
 | **Health & Summary** | `GET /api/health`, `GET /summary` |
 | **Tasks** | `GET /api/tasks/categories`, `GET/POST /api/tasks/`, `PATCH/DELETE /api/tasks/<id>` |
-| **Calendar** | `GET/POST /api/calendar/events`, `PATCH/DELETE /api/calendar/events/<id>`, `GET /api/calendar/upcoming` |
+| **Calendar** | `GET/POST /api/calendar/events`, `PATCH/DELETE /api/calendar/events/<id>`, `GET/POST /api/calendar/birthdays`, `PATCH/DELETE /api/calendar/birthdays/<id>`, `GET /api/calendar/upcoming` |
 | **Notifications** | `GET /api/notifications/`, `PATCH/POST /api/notifications/<id>/read`, `POST /api/notifications/mark-all-read` |
 | **Feedback** | `GET /api/feedback/options`, `POST /api/feedback/` |
 | **Profile** | `GET/PATCH/DELETE /api/profile/` |
 | **Admin** | `GET /admin/feedback`, `GET /api/admin/feedback/analytics?granularity=day\|week\|month&page=1` |
 
-**Core Tables (`backend/models.py`):** `users` (with `is_admin`, `date_of_birth`, `avatar`), `tasks`, `calendar_events`, `notifications` (`dedupe_key` unique per user), `feedback` (`user_id` nullable for true anonymity + `idempotency_key`), `goals`, `notes`, `focus_sessions`.
+**Core Tables (`backend/models.py`):** `users` (with `is_admin`, `date_of_birth`, `avatar`), `tasks`, `calendar_events`, `birthday_reminders` (`reminder_days` JSON + yearly recurrence), `notifications` (`dedupe_key` unique per user), `feedback` (`user_id` nullable for true anonymity + `idempotency_key`), `goals`, `notes`, `focus_sessions`.
 
 </details>
 

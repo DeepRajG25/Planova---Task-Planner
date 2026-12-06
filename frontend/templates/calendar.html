@@ -7,7 +7,10 @@
         <h1 class="welcome">Calendar &amp; Schedule</h1>
         <p class="subtitle">Manage events alongside task deadlines automatically synced from Tasks.</p>
     </div>
-    <button type="button" id="add-event-btn" class="btn-primary">+ Add Event</button>
+    <div class="quick-actions">
+        <button type="button" id="add-event-btn" class="btn-primary">+ Add Event</button>
+        <button type="button" id="add-birthday-btn" class="btn-birthday">🎂 Birthday</button>
+    </div>
 </div>
 
 <div class="calendar-layout">
@@ -32,6 +35,7 @@
             <span class="badge priority-high">P2 · High</span>
             <span class="badge priority-medium">P3 · Medium</span>
             <span class="badge priority-low">P4 · Low</span>
+            <span class="badge badge-birthday">🎂 Birthday</span>
         </div>
 
         <div id="calendar-view"></div>
@@ -110,6 +114,82 @@
             <div class="modal-actions">
                 <a href="/tasks" class="btn-secondary">Open in Tasks</a>
                 <button type="button" id="cal-task-complete-btn" class="btn-primary">Mark Completed</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add / Edit Birthday Modal -->
+<div id="birthday-modal" class="modal" style="display:none;" role="dialog" aria-modal="true"
+    aria-labelledby="birthday-modal-title">
+    <div class="modal-card modal-birthday-card">
+        <div class="modal-header">
+            <h2 id="birthday-modal-title">🎂 Add Birthday</h2>
+            <button type="button" id="close-birthday-modal" class="icon-btn" aria-label="Close">&times;</button>
+        </div>
+        <form id="birthday-form" class="modal-form" novalidate>
+            <input type="hidden" name="id">
+            <label for="bday-person-name">Person's Name *</label>
+            <input id="bday-person-name" type="text" name="person_name" maxlength="120" placeholder="e.g. Priya Sharma" required>
+
+            <label for="bday-dob">Date of Birth *</label>
+            <input id="bday-dob" type="date" name="date_of_birth" required>
+            <p class="field-hint">Automatically repeats yearly (leap-year Feb 29 birthdays celebrate on Feb 28 in non-leap years).</p>
+
+            <label>Reminder Preferences *</label>
+            <div id="bday-reminders-group" class="checkbox-pill-grid">
+                <label class="choice-pill choice-pill-gold">
+                    <input type="checkbox" name="reminder_days" value="0" checked>
+                    <span>On the birthday</span>
+                </label>
+                <label class="choice-pill choice-pill-gold">
+                    <input type="checkbox" name="reminder_days" value="1">
+                    <span>1 day before</span>
+                </label>
+                <label class="choice-pill choice-pill-gold">
+                    <input type="checkbox" name="reminder_days" value="3">
+                    <span>3 days before</span>
+                </label>
+                <label class="choice-pill choice-pill-gold">
+                    <input type="checkbox" name="reminder_days" value="7">
+                    <span>7 days before</span>
+                </label>
+            </div>
+
+            <label for="bday-notes">Notes (optional)</label>
+            <textarea id="bday-notes" name="notes" rows="2" maxlength="1000" placeholder="Gift ideas, party plans..."></textarea>
+
+            <p id="birthday-form-error" class="field-error" style="display:none;" role="alert"></p>
+
+            <div class="modal-actions">
+                <button type="button" id="delete-birthday-btn" class="btn-danger" style="display:none; margin-right:auto;">Delete</button>
+                <button type="button" id="cancel-birthday-btn" class="btn-secondary">Cancel</button>
+                <button type="submit" id="save-birthday-btn" class="btn-birthday">Save Birthday</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Birthday Details Modal -->
+<div id="birthday-view-modal" class="modal" style="display:none;" role="dialog" aria-modal="true"
+    aria-labelledby="bday-view-title">
+    <div class="modal-card modal-birthday-card">
+        <div class="modal-header">
+            <h2 id="bday-view-title">🎂 Birthday</h2>
+            <button type="button" id="close-bday-view-modal" class="icon-btn" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-form">
+            <div class="bday-view-badges">
+                <span class="badge badge-birthday" id="bday-view-countdown"></span>
+                <span class="badge badge-recurring">Repeats Yearly</span>
+            </div>
+            <p id="bday-view-meta" class="subtitle"></p>
+            <p id="bday-view-reminders" class="bday-view-reminders"></p>
+            <p id="bday-view-notes" class="bday-view-notes"></p>
+            <div class="modal-actions">
+                <button type="button" id="bday-view-delete-btn" class="btn-danger" style="margin-right:auto;">Delete</button>
+                <button type="button" id="bday-view-close-btn" class="btn-secondary">Close</button>
+                <button type="button" id="bday-view-edit-btn" class="btn-birthday">Edit Birthday</button>
             </div>
         </div>
     </div>
