@@ -7,6 +7,7 @@ from .. import db
 from ..errors import AppError
 from ..models import CalendarEvent, Feedback, FocusSession, Goal, Note, Notification, Task, User
 from ..validators import sanitize_text, validate_email
+from .auth_service import VALID_AVATARS
 
 _IDEMPOTENCY_LOCK = threading.Lock()
 _RECENT_REQUESTS: dict[tuple[int, str, str], float] = {}
@@ -43,12 +44,15 @@ def clear_idempotency_cache() -> None:
 
 
 def profile_to_dict(user: User) -> dict:
+    avatar_id = user.avatar if user.avatar in VALID_AVATARS else VALID_AVATARS[0]
     return {
         'id': user.id,
         'full_name': user.full_name or '',
         'username': user.username,
         'email': user.email,
         'date_of_birth': user.date_of_birth.isoformat() if user.date_of_birth else None,
+        'avatar': avatar_id,
+        'avatar_url': f'/static/img/avatars/{avatar_id}.svg',
         'timezone': user.timezone or 'UTC',
         'is_admin': bool(user.is_admin),
         'created_at': user.created_at.isoformat() if user.created_at else None,
@@ -130,6 +134,14 @@ def update_profile(user_id: int, data: dict) -> dict:
                 user.date_of_birth = new_dob
                 changed_fields.append('date_of_birth')
 
+        if 'avatar' in data:
+            new_avatar = sanitize_text(data.get('avatar'), max_length=32, allow_newlines=False)
+            if new_avatar not in VALID_AVATARS:
+                raise AppError('Please choose a valid profile picture.', 400)
+            if new_avatar != user.avatar:
+                user.avatar = new_avatar
+                changed_fields.append('avatar')
+
         db.session.commit()
     except AppError:
         db.session.rollback()
@@ -150,6 +162,8 @@ def update_profile(user_id: int, data: dict) -> dict:
         message = 'Email updated successfully!'
     elif changed_fields == ['date_of_birth']:
         message = 'Date of birth updated successfully!'
+    elif changed_fields == ['avatar']:
+        message = 'Profile picture updated successfully!'
     else:
         message = 'Profile updated successfully!'
 

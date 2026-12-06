@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Avatar 5">
+  <defs><clipPath id="c5"><circle cx="60" cy="60" r="56"/></clipPath></defs>
+  <circle cx="60" cy="60" r="56" fill="#a21caf"/>
+  <g clip-path="url(#c5)">
+    <path d="M24 120c3-21 17-31 36-31s33 10 36 31z" fill="#dc2626"/>
+    <rect x="52" y="76" width="16" height="15" rx="6" fill="#fed7aa"/>
+    <polygon points="34,42 30,24 43,31 48,16 58,28 66,15 72,29 85,20 82,36 90,42" fill="#fef08a"/>
+    <rect x="39" y="35" width="42" height="45" rx="19" fill="#fed7aa"/>
+    <line x1="46" y1="47" x2="54" y2="50" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="74" y1="47" x2="66" y2="50" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="51" cy="54" r="2.5" fill="#1e293b"/>
+    <circle cx="69" cy="54" r="2.5" fill="#1e293b"/>
+    <path d="M51 67q9-4 18 0" fill="none" stroke="#92400e" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

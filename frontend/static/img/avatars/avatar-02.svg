@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Avatar 2">
+  <defs><clipPath id="c2"><circle cx="60" cy="60" r="56"/></clipPath></defs>
+  <circle cx="60" cy="60" r="56" fill="#f59e0b"/>
+  <g clip-path="url(#c2)">
+    <path d="M22 120c3-22 18-31 38-31s35 9 38 31z" fill="#1e293b"/>
+    <polygon points="52,89 60,104 68,89" fill="#f8fafc"/>
+    <rect x="53" y="75" width="14" height="16" rx="6" fill="#8d5524"/>
+    <path d="M35 38c0-18 12-22 25-22s25 4 25 22l4 10H31z" fill="#dc2626"/>
+    <rect x="39" y="34" width="42" height="46" rx="19" fill="#8d5524"/>
+    <path d="M36 30l12 10 12-6 12 6 12-10c-4-9-14-14-24-14s-20 5-24 14z" fill="#dc2626"/>
+    <rect x="40" y="45" width="18" height="12" rx="4" fill="#0f766e" stroke="#e2e8f0" stroke-width="2"/>
+    <rect x="62" y="45" width="18" height="12" rx="4" fill="#0f766e" stroke="#e2e8f0" stroke-width="2"/>
+    <line x1="58" y1="50" x2="62" y2="50" stroke="#e2e8f0" stroke-width="2"/>
+    <path d="M54 68q6 4 12 0" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

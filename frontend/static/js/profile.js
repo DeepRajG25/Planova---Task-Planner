@@ -8,15 +8,76 @@
 (function () {
     const state = {
         savingProfile: false,
+        savingAvatar: false,
         deletingAccount: false,
         updateKey: generateKey(),
+        avatarKey: generateKey(),
         deleteKey: generateKey(),
     };
 
     document.addEventListener('DOMContentLoaded', () => {
+        bindAvatarPicker();
         bindProfileForm();
         bindDeleteModal();
     });
+
+    function bindAvatarPicker() {
+        const grid = document.getElementById('avatar-picker-grid');
+        if (!grid) return;
+
+        grid.querySelectorAll('.avatar-tile').forEach((tile) => {
+            tile.addEventListener('click', async () => {
+                if (state.savingAvatar) return;
+                const avatarId = tile.dataset.avatar;
+                if (!avatarId || tile.classList.contains('is-selected')) return;
+
+                await saveAvatarSelection(avatarId, grid);
+            });
+        });
+    }
+
+    async function saveAvatarSelection(avatarId, grid) {
+        state.savingAvatar = true;
+        const tiles = Array.from(grid.querySelectorAll('.avatar-tile'));
+        tiles.forEach((btn) => { btn.disabled = true; });
+
+        try {
+            const resp = await fetch('/api/profile/', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    avatar: avatarId,
+                    idempotency_key: state.avatarKey,
+                }),
+            });
+            const data = await resp.json();
+            if (!resp.ok) {
+                showToast(data.error || 'Unable to update your profile picture.', 'error', { title: 'Update Error' });
+                return;
+            }
+
+            state.avatarKey = generateKey();
+            const newUrl = data.user?.avatar_url || `/static/img/avatars/${avatarId}.svg`;
+            const previewImg = document.getElementById('profile-avatar-preview');
+            const summaryImg = document.getElementById('profile-summary-avatar');
+            if (previewImg) previewImg.src = newUrl;
+            if (summaryImg) summaryImg.src = newUrl;
+
+            tiles.forEach((btn) => {
+                const selected = btn.dataset.avatar === avatarId;
+                btn.classList.toggle('is-selected', selected);
+                btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+            });
+
+            showToast(data.message || 'Profile picture updated successfully!', 'success', { title: 'Profile Updated' });
+        } catch (err) {
+            console.error('Avatar update error:', err);
+            showToast('Something went wrong. Please try again.', 'error', { title: 'Update Error' });
+        } finally {
+            state.savingAvatar = false;
+            tiles.forEach((btn) => { btn.disabled = false; });
+        }
+    }
 
     function generateKey() {
         if (window.crypto && typeof window.crypto.randomUUID === 'function') {

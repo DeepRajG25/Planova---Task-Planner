@@ -3,9 +3,16 @@
 
 {% block content %}
 <div class="page-header">
-    <div>
-        <h1 class="welcome">Welcome — {{ (g.current_user.full_name or g.current_user.username) if g.current_user else 'User' }}</h1>
-        <p class="subtitle" id="current-date"></p>
+    <div class="welcome-row">
+        {% if g.current_user %}
+        <a href="/profile" class="welcome-avatar-link" title="Change profile picture">
+            <img src="{{ url_for('static', filename='img/avatars/' ~ (g.current_user.avatar or 'avatar-01') ~ '.svg') }}" alt="Your avatar" class="welcome-avatar">
+        </a>
+        {% endif %}
+        <div>
+            <h1 class="welcome">Welcome — {{ (g.current_user.full_name or g.current_user.username) if g.current_user else 'User' }}</h1>
+            <p class="subtitle" id="current-date"></p>
+        </div>
     </div>
     <div class="quick-actions">
         <a href="/tasks" class="btn-primary">+ Manage Tasks</a>

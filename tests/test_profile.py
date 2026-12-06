@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from backend import create_app, db
 from backend.models import CalendarEvent, Feedback, Notification, Task, User
+from backend.services.auth_service import VALID_AVATARS
 from backend.services.profile_service import clear_idempotency_cache
 
 
@@ -238,6 +239,41 @@ class ProfileAndDeletionTestCase(unittest.TestCase):
             with self.assertRaises(AppError) as ctx:
                 delete_account(user.id, {'password': 'secret', 'idempotency_key': 'inflight-del-key'})
             self.assertEqual(ctx.exception.status_code, 409)
+
+    def test_14_random_avatar_on_registration_and_profile_avatar_change(self):
+        # Register multiple accounts and verify random valid avatar assignment
+        assigned = set()
+        for idx in range(5):
+            reg = self.client.post('/api/auth/register', json={
+                'full_name': f'User {idx}',
+                'username': f'randuser{idx}',
+                'email': f'rand{idx}@example.com',
+                'password': 'secret',
+            })
+            self.assertEqual(reg.status_code, 201)
+            av = reg.get_json()['user']['avatar']
+            self.assertIn(av, VALID_AVATARS)
+            assigned.add(av)
+
+        # Login as last registered user and verify avatar SVG serves 200
+        self.client.post('/api/auth/login', json={'username': 'randuser4', 'password': 'secret'})
+        prof = self.client.get('/api/profile/').get_json()
+        svg_resp = self.client.get(prof['avatar_url'])
+        self.assertEqual(svg_resp.status_code, 200)
+        svg_resp.close()
+
+        # Change avatar via profile endpoint
+        target_av = 'avatar-07' if prof['avatar'] != 'avatar-07' else 'avatar-08'
+        upd = self.client.patch('/api/profile/', json={'avatar': target_av})
+        self.assertEqual(upd.status_code, 200)
+        self.assertEqual(upd.get_json()['message'], 'Profile picture updated successfully!')
+        self.assertEqual(upd.get_json()['user']['avatar'], target_av)
+        self.assertEqual(upd.get_json()['user']['avatar_url'], f'/static/img/avatars/{target_av}.svg')
+
+        # Invalid avatar rejected
+        bad = self.client.patch('/api/profile/', json={'avatar': 'avatar-99'})
+        self.assertEqual(bad.status_code, 400)
+        self.assertEqual(self.client.get('/api/profile/').get_json()['avatar'], target_av)
 
 
 if __name__ == '__main__':

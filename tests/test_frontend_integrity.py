@@ -87,6 +87,8 @@ class FrontendAndIntegrityTestCase(unittest.TestCase):
                 'feedback-anonymous', 'submit-feedback-btn',
             ],
             '/profile': [
+                'profile-avatar-card', 'profile-avatar-preview', 'avatar-picker-grid',
+                'profile-summary-avatar',
                 'profile-display-name', 'profile-display-username', 'profile-display-email',
                 'profile-display-dob', 'profile-form', 'profile-full-name', 'profile-username',
                 'profile-email', 'profile-dob', 'save-profile-btn', 'delete-account-btn',

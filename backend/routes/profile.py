@@ -1,6 +1,7 @@
 from flask import Blueprint, g, jsonify, render_template, request, session
 from ..errors import AppError
 from ..routes.auth import login_required
+from ..services.auth_service import VALID_AVATARS
 from ..services.profile_service import delete_account, get_profile, update_profile
 
 bp = Blueprint('profile', __name__)
@@ -10,7 +11,7 @@ bp = Blueprint('profile', __name__)
 @login_required
 def profile_page():
     """Render the Profile & Account Settings page."""
-    return render_template('profile.html', profile=get_profile(g.current_user.id))
+    return render_template('profile.html', profile=get_profile(g.current_user.id), avatars=VALID_AVATARS)
 
 
 @bp.route('/api/profile/', methods=['GET'])

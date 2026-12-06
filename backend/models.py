@@ -22,6 +22,7 @@ class User(db.Model):
     username = db.Column(db.String(80), unique=True, nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=False)
     date_of_birth = db.Column(db.Date, nullable=True)
+    avatar = db.Column(db.String(32), nullable=False, default='avatar-01', server_default='avatar-01')
     password_hash = db.Column(db.String(255), nullable=False)
     is_admin = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())
     # optional profile fields

@@ -70,6 +70,7 @@ def register():
             'full_name': user.full_name,
             'username': user.username,
             'email': user.email,
+            'avatar': user.avatar,
             'is_admin': bool(user.is_admin),
         },
     }), 201

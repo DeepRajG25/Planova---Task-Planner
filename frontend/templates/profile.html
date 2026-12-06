@@ -9,12 +9,42 @@
     </div>
 </div>
 
+<!-- Profile Picture Card & Avatar Picker -->
+<section class="panel avatar-preview-card" id="profile-avatar-card">
+    <div class="avatar-preview-frame">
+        <img id="profile-avatar-preview" src="{{ profile.avatar_url }}" alt="Selected profile avatar" class="avatar-preview-img">
+    </div>
+    <div>
+        <h2 class="panel-title" style="margin-bottom:0.2rem;">Profile Picture</h2>
+        <p class="subtitle">Choose your avatar from the options below</p>
+    </div>
+</section>
+
+<section class="panel" aria-label="Avatar options">
+    <div id="avatar-picker-grid" class="avatar-grid">
+        {% for av in avatars %}
+        <button
+            type="button"
+            class="avatar-tile{% if profile.avatar == av %} is-selected{% endif %}"
+            data-avatar="{{ av }}"
+            aria-label="Select {{ av }}"
+            aria-pressed="{{ 'true' if profile.avatar == av else 'false' }}"
+        >
+            <img src="{{ url_for('static', filename='img/avatars/' ~ av ~ '.svg') }}" alt="{{ av }}" class="avatar-tile-img">
+        </button>
+        {% endfor %}
+    </div>
+</section>
+
 <!-- Live Profile Overview Card -->
 <section class="panel profile-summary-card" aria-label="Account summary">
     <div class="profile-summary-grid">
-        <div>
-            <span class="profile-meta-label">Full Name</span>
-            <strong id="profile-display-name" class="profile-meta-value">{{ profile.full_name or profile.username }}</strong>
+        <div class="profile-summary-user">
+            <img id="profile-summary-avatar" src="{{ profile.avatar_url }}" alt="Current avatar" class="profile-summary-avatar">
+            <div>
+                <span class="profile-meta-label">Full Name</span>
+                <strong id="profile-display-name" class="profile-meta-value">{{ profile.full_name or profile.username }}</strong>
+            </div>
         </div>
         <div>
             <span class="profile-meta-label">Username</span>
