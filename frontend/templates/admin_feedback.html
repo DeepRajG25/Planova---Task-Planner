@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Admin Feedback Analytics – Planova{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="welcome">Admin Feedback Analytics</h1>
+        <p class="subtitle">Real-time insights computed from verified user feedback submissions.</p>
+    </div>
+    <div class="quick-actions">
+        <label class="inline-label" for="trend-granularity">
+            Trend Grouping
+            <select id="trend-granularity" aria-label="Trend granularity">
+                <option value="day" selected>Daily</option>
+                <option value="week">Weekly</option>
+                <option value="month">Monthly</option>
+            </select>
+        </label>
+        <button type="button" id="refresh-analytics-btn" class="btn-secondary btn-sm">Refresh</button>
+    </div>
+</div>
+
+<div id="analytics-error-banner" class="feedback-alert feedback-alert-error" style="display:none;" role="alert"></div>
+<div id="analytics-empty-banner" class="panel empty-state" style="display:none;">
+    No feedback submissions recorded yet. Analytics and charts will populate automatically as users submit feedback.
+</div>
+
+<!-- Summary Cards -->
+<div class="stats-grid analytics-stats-grid">
+    <div class="card stat-card stat-primary" id="card-overall-avg">
+        Overall Avg Rating
+        <span class="value" id="metric-overall-avg">0.00</span>
+    </div>
+    <div class="card stat-card" id="card-total-responses">
+        Total Responses
+        <span class="value" id="metric-total-responses">0</span>
+    </div>
+    <div class="card stat-card stat-info" id="card-ease-avg">
+        Ease of Use Avg
+        <span class="value" id="metric-ease-avg">0.00</span>
+    </div>
+    <div class="card stat-card stat-accent" id="card-features-avg">
+        Features Avg
+        <span class="value" id="metric-features-avg">0.00</span>
+    </div>
+    <div class="card stat-card stat-success" id="card-performance-avg">
+        Performance Avg
+        <span class="value" id="metric-performance-avg">0.00</span>
+    </div>
+</div>
+
+<!-- Charts Grid -->
+<div class="dashboard-grid">
+    <section class="panel">
+        <h2 class="panel-title">Star Rating Distribution</h2>
+        <div class="chart-box" id="star-dist-wrap">
+            <canvas id="starDistChart"></canvas>
+        </div>
+        <p id="star-dist-empty" class="empty-state" style="display:none;">No rating data available yet.</p>
+    </section>
+
+    <section class="panel">
+        <h2 class="panel-title">Feedback Trends Over Time</h2>
+        <div class="chart-box" id="trends-wrap">
+            <canvas id="trendsChart"></canvas>
+        </div>
+        <p id="trends-empty" class="empty-state" style="display:none;">No trend data available yet.</p>
+    </section>
+
+    <section class="panel">
+        <h2 class="panel-title">Most Appreciated Features</h2>
+        <div class="chart-box" id="liked-chart-wrap">
+            <canvas id="likedFeaturesChart"></canvas>
+        </div>
+        <p id="liked-chart-empty" class="empty-state" style="display:none;">No feature selections recorded yet.</p>
+    </section>
+
+    <section class="panel">
+        <h2 class="panel-title">Most Requested Improvements</h2>
+        <div class="chart-box" id="improvements-chart-wrap">
+            <canvas id="improvementsChart"></canvas>
+        </div>
+        <p id="improvements-chart-empty" class="empty-state" style="display:none;">No improvement selections recorded yet.</p>
+    </section>
+</div>
+
+<!-- Recent User Comments -->
+<section class="panel">
+    <div class="panel-header-row">
+        <h2 class="panel-title">Recent Feedback &amp; Comments</h2>
+        <span id="recommendation-summary" class="subtitle"></span>
+    </div>
+    <div id="recent-feedback-loading" class="loading-state" style="display:none;">Loading analytics...</div>
+    <ul id="recent-feedback-list" class="recent-feedback-list"></ul>
+    <p id="recent-feedback-empty" class="empty-state" style="display:none;">No feedback submissions to display yet.</p>
+
+    <div class="pagination-bar" id="feedback-pagination" style="display:none;">
+        <button type="button" id="prev-feedback-page" class="btn-secondary btn-sm">Previous</button>
+        <span id="feedback-page-info" class="subtitle">Page 1 of 1</span>
+        <button type="button" id="next-feedback-page" class="btn-secondary btn-sm">Next</button>
+    </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ url_for('static', filename='js/admin_analytics.js') }}"></script>
+{% endblock %}

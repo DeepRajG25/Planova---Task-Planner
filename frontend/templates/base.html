@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Planova{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/planova-logo.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <header class="site-header">
+        <nav>
+            <a href="/" class="brand-link">
+                <img src="{{ url_for('static', filename='img/planova-logo.svg') }}" alt="Planova" class="brand-logo">
+                <span class="brand-name">Planova</span>
+            </a>
+            <div class="nav-links">
+                <a href="/" class="{{ 'active' if request.path == '/' else '' }}">Dashboard</a>
+                <a href="/tasks" class="{{ 'active' if request.path.startswith('/tasks') else '' }}">Tasks</a>
+                <a href="/calendar" class="{{ 'active' if request.path.startswith('/calendar') else '' }}">Calendar</a>
+                <a href="/feedback" class="{{ 'active' if request.path.startswith('/feedback') else '' }}">Feedback</a>
+                {% if g.current_user and g.current_user.is_admin %}
+                <a href="/admin/feedback" class="{{ 'active' if request.path.startswith('/admin') else '' }}">Admin Analytics</a>
+                {% endif %}
+            </div>
+            <div class="nav-user">
+                {% if g.current_user %}
+                <div class="notif-wrapper" id="notif-wrapper">
+                    <button
+                        type="button"
+                        id="notif-bell-btn"
+                        class="notif-bell-btn"
+                        aria-label="Notifications"
+                        aria-expanded="false"
+                        aria-controls="notif-dropdown"
+                        title="Notifications"
+                    >
+                        <svg class="notif-bell-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+                            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                        </svg>
+                        <span id="notif-unread-badge" class="notif-badge" style="display:none;" aria-live="polite">0</span>
+                    </button>
+
+                    <div id="notif-dropdown" class="notif-dropdown" style="display:none;" role="region" aria-label="Notification center">
+                        <div class="notif-dropdown-header">
+                            <div class="notif-header-title-group">
+                                <h3>Notifications</h3>
+                                <span id="notif-dropdown-count" class="notif-count-label">0 unread</span>
+                            </div>
+                            <button type="button" id="notif-mark-all-btn" class="notif-mark-all-btn">Mark All as Read</button>
+                        </div>
+                        <div id="notif-loading" class="notif-state" style="display:none;">Loading notifications...</div>
+                        <div id="notif-error" class="notif-state notif-error" style="display:none;">Unable to load notifications.</div>
+                        <div id="notif-empty" class="notif-state" style="display:none;">No notifications yet. You're all caught up.</div>
+                        <ul id="notif-list" class="notif-list"></ul>
+                    </div>
+                </div>
+                <a href="{{ url_for('auth.logout') }}" id="logout-btn" class="logout-link">Logout</a>
+                {% endif %}
+            </div>
+        </nav>
+    </header>
+    <main class="site-main">
+        {% block content %}{% endblock %}
+    </main>
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+    <footer class="site-footer">
+        <p>Planova &mdash; Plan Better. Stay Focused. Achieve More.</p>
+    </footer>
+    <script>
+        window.showToast = function(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('toast-hide');
+                setTimeout(() => toast.remove(), 250);
+            }, 3000);
+        };
+    </script>
+    {% if g.current_user %}
+    <script src="{{ url_for('static', filename='js/notifications.js') }}"></script>
+    {% endif %}
+</body>
+</html>

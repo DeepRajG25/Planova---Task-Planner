@@ -6,7 +6,13 @@ instance/
 .env
 venv/
 .venv/
+.vercel/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
 planova.db
 *.sqlite3
 *.log
+*.tmp
 .DS_Store
