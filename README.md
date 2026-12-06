@@ -112,11 +112,20 @@ Copy-Item .env.example .env       # macOS/Linux: cp .env.example .env
 ```
 
 ### 2. Initialize Database & Run
+**Windows (PowerShell):**
 ```powershell
 $env:FLASK_APP = "backend:create_app"
 flask db upgrade
 flask run --host 127.0.0.1 --port 5000
 ```
+**macOS / Linux:**
+```bash
+export FLASK_APP=backend:create_app
+flask db upgrade
+flask run --host 127.0.0.1 --port 5000
+```
+*(Or run directly after setup with `python backend/app.py`.)*
+
 Open **http://127.0.0.1:5000** in your browser.
 
 *(Optional)* Promote a registered user to admin:
@@ -163,7 +172,7 @@ flask promote-admin <username>
 ## 🧪 Testing
 
 ```powershell
-# Run full automated suite (30 tests across 6 modules)
+# Run full automated suite (35 tests across 6 modules)
 .\venv\Scripts\python.exe -m unittest discover -s tests -v
 
 # Syntax & lint verification
