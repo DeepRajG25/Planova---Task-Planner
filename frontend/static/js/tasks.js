@@ -254,6 +254,10 @@ async function createTask(event) {
 
     const startDate = form.start_date.value || null;
     const deadlineDate = form.deadline.value || null;
+    const deadlineTime = form.deadline_time.value || null;
+    if (deadlineTime && !deadlineDate) {
+        return showToast('Please select a deadline date when specifying a deadline time.', 'error');
+    }
     if (startDate && deadlineDate && deadlineDate < startDate) {
         return showToast('Deadline date cannot be earlier than start date.', 'error');
     }
@@ -265,7 +269,7 @@ async function createTask(event) {
         priority: form.priority.value,
         category,
         start_date: startDate,
-        deadline: buildDeadlineValue(deadlineDate, form.deadline_time.value),
+        deadline: buildDeadlineValue(deadlineDate, deadlineTime),
     };
 
     try {
@@ -319,6 +323,10 @@ async function submitEditTask(event) {
     const taskId = form.id.value;
     const startDate = form.start_date.value || null;
     const deadlineDate = form.deadline.value || null;
+    const deadlineTime = form.deadline_time.value || null;
+    if (deadlineTime && !deadlineDate) {
+        return showToast('Please select a deadline date when specifying a deadline time.', 'error');
+    }
     if (startDate && deadlineDate && deadlineDate < startDate) {
         return showToast('Deadline date cannot be earlier than start date.', 'error');
     }
@@ -330,7 +338,7 @@ async function submitEditTask(event) {
         status: form.status.value,
         category: resolveCategoryValue(form.category, document.getElementById('edit-custom-category')),
         start_date: startDate,
-        deadline: buildDeadlineValue(deadlineDate, form.deadline_time.value),
+        deadline: buildDeadlineValue(deadlineDate, deadlineTime),
     };
     const ok = await updateTask(taskId, payload, 'Task updated.');
     if (ok) {

@@ -48,6 +48,7 @@
         }
 
         loadAnalytics();
+        window.addEventListener('planova:themechange', loadAnalytics);
     });
 
     async function loadAnalytics() {
@@ -127,6 +128,15 @@
         }
     }
 
+    function getChartPalette() {
+        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+        return {
+            tick: isLight ? '#475569' : '#cbd5e1',
+            grid: isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(148, 163, 184, 0.12)',
+            ratingLine: isLight ? '#d97706' : '#fbbf24',
+        };
+    }
+
     function renderStarDistributionChart(dist, total) {
         const wrap = document.getElementById('star-dist-wrap');
         const empty = document.getElementById('star-dist-empty');
@@ -140,6 +150,7 @@
         if (empty) empty.style.display = 'none';
 
         destroyChart('starDistChart');
+        const pal = getChartPalette();
         const ctx = document.getElementById('starDistChart').getContext('2d');
         state.charts.starDistChart = new Chart(ctx, {
             type: 'bar',
@@ -156,8 +167,8 @@
                 responsive: true,
                 plugins: { legend: { display: false } },
                 scales: {
-                    x: { ticks: { color: '#cbd5e1' }, grid: { color: 'rgba(148,163,184,0.12)' } },
-                    y: { beginAtZero: true, ticks: { stepSize: 1, color: '#cbd5e1' }, grid: { color: 'rgba(148,163,184,0.12)' } },
+                    x: { ticks: { color: pal.tick }, grid: { color: pal.grid } },
+                    y: { beginAtZero: true, ticks: { stepSize: 1, color: pal.tick }, grid: { color: pal.grid } },
                 },
             },
         });
@@ -177,6 +188,7 @@
         if (empty) empty.style.display = 'none';
 
         destroyChart('trendsChart');
+        const pal = getChartPalette();
         const ctx = document.getElementById('trendsChart').getContext('2d');
         state.charts.trendsChart = new Chart(ctx, {
             type: 'line',
@@ -195,7 +207,7 @@
                     {
                         label: 'Avg Rating',
                         data: trends.average_ratings || [],
-                        borderColor: '#fbbf24',
+                        borderColor: pal.ratingLine,
                         backgroundColor: 'rgba(251, 191, 36, 0.15)',
                         tension: 0.25,
                         fill: false,
@@ -206,12 +218,12 @@
             options: {
                 responsive: true,
                 plugins: {
-                    legend: { labels: { color: '#cbd5e1' } },
+                    legend: { labels: { color: pal.tick } },
                 },
                 scales: {
-                    x: { ticks: { color: '#cbd5e1' }, grid: { color: 'rgba(148,163,184,0.12)' } },
-                    y: { beginAtZero: true, position: 'left', ticks: { stepSize: 1, color: '#cbd5e1' }, grid: { color: 'rgba(148,163,184,0.12)' } },
-                    y1: { min: 0, max: 5, position: 'right', ticks: { stepSize: 1, color: '#fbbf24' }, grid: { drawOnChartArea: false } },
+                    x: { ticks: { color: pal.tick }, grid: { color: pal.grid } },
+                    y: { beginAtZero: true, position: 'left', ticks: { stepSize: 1, color: pal.tick }, grid: { color: pal.grid } },
+                    y1: { min: 0, max: 5, position: 'right', ticks: { stepSize: 1, color: pal.ratingLine }, grid: { drawOnChartArea: false } },
                 },
             },
         });
@@ -230,6 +242,7 @@
         if (empty) empty.style.display = 'none';
 
         destroyChart(canvasId);
+        const pal = getChartPalette();
         const ctx = document.getElementById(canvasId).getContext('2d');
         state.charts[canvasId] = new Chart(ctx, {
             type: 'bar',
@@ -247,8 +260,8 @@
                 responsive: true,
                 plugins: { legend: { display: false } },
                 scales: {
-                    x: { beginAtZero: true, ticks: { stepSize: 1, color: '#cbd5e1' }, grid: { color: 'rgba(148,163,184,0.12)' } },
-                    y: { ticks: { color: '#cbd5e1' }, grid: { color: 'rgba(148,163,184,0.12)' } },
+                    x: { beginAtZero: true, ticks: { stepSize: 1, color: pal.tick }, grid: { color: pal.grid } },
+                    y: { ticks: { color: pal.tick }, grid: { color: pal.grid } },
                 },
             },
         });

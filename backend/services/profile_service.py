@@ -53,6 +53,7 @@ def profile_to_dict(user: User) -> dict:
         'date_of_birth': user.date_of_birth.isoformat() if user.date_of_birth else None,
         'avatar': avatar_id,
         'avatar_url': f'/static/img/avatars/{avatar_id}.svg',
+        'theme': user.theme if user.theme in ('dark', 'light') else 'dark',
         'timezone': user.timezone or 'UTC',
         'is_admin': bool(user.is_admin),
         'created_at': user.created_at.isoformat() if user.created_at else None,
@@ -142,6 +143,14 @@ def update_profile(user_id: int, data: dict) -> dict:
                 user.avatar = new_avatar
                 changed_fields.append('avatar')
 
+        if 'theme' in data:
+            new_theme = sanitize_text(data.get('theme'), max_length=20, allow_newlines=False).lower()
+            if new_theme not in ('dark', 'light'):
+                raise AppError('Theme must be dark or light.', 400)
+            if new_theme != user.theme:
+                user.theme = new_theme
+                changed_fields.append('theme')
+
         db.session.commit()
     except AppError:
         db.session.rollback()
@@ -164,6 +173,8 @@ def update_profile(user_id: int, data: dict) -> dict:
         message = 'Date of birth updated successfully!'
     elif changed_fields == ['avatar']:
         message = 'Profile picture updated successfully!'
+    elif changed_fields == ['theme']:
+        message = f'Switched to {user.theme} theme!'
     else:
         message = 'Profile updated successfully!'
 

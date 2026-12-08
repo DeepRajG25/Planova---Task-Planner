@@ -115,7 +115,7 @@ def list_tasks(user_id: int, args) -> list[dict]:
     elif preset == 'upcoming':
         query = query.filter(Task.deadline >= today_start, Task.status != 'Completed')
     elif preset == 'overdue':
-        query = query.filter(Task.deadline < now, Task.status != 'Completed')
+        query = query.filter(Task.deadline.isnot(None), Task.deadline < now, Task.status != 'Completed')
     elif preset == 'completed':
         query = query.filter(Task.status == 'Completed')
     elif preset == 'high_priority':
@@ -209,9 +209,16 @@ def create_task(user_id: int, data: dict) -> dict:
     if status not in VALID_STATUSES:
         raise AppError(f'status must be one of {", ".join(VALID_STATUSES)}', 400)
 
+    raw_deadline = data.get('deadline')
+    raw_deadline_time = sanitize_text(data.get('deadline_time'), max_length=20, allow_newlines=False)
+    if raw_deadline_time and not raw_deadline:
+        raise AppError('Please select a deadline date before setting a deadline time.', 400)
+    if isinstance(raw_deadline, str) and raw_deadline.strip() and ('T' not in raw_deadline and '-' not in raw_deadline and ':' in raw_deadline):
+        raise AppError('Please select a deadline date before setting a deadline time.', 400)
+
     try:
         start_date = parse_iso_datetime(data.get('start_date'), end_of_day_if_date_only=False)
-        deadline = parse_iso_datetime(data.get('deadline'), end_of_day_if_date_only=True)
+        deadline = parse_iso_datetime(raw_deadline, end_of_day_if_date_only=True)
     except ValueError:
         raise AppError('Invalid date format (expected ISO date or datetime)', 400)
 
@@ -263,9 +270,17 @@ def update_task(user_id: int, task_id: int, data: dict) -> dict:
             new_start = parse_iso_datetime(data['start_date'], end_of_day_if_date_only=False)
         except ValueError:
             raise AppError('Invalid start_date format', 400)
+    if 'deadline_time' in data and sanitize_text(data.get('deadline_time'), max_length=20, allow_newlines=False):
+        if 'deadline' in data and not data.get('deadline'):
+            raise AppError('Please select a deadline date before setting a deadline time.', 400)
+        if 'deadline' not in data and not task.deadline:
+            raise AppError('Please select a deadline date before setting a deadline time.', 400)
     if 'deadline' in data:
+        raw_dl = data['deadline']
+        if isinstance(raw_dl, str) and raw_dl.strip() and ('T' not in raw_dl and '-' not in raw_dl and ':' in raw_dl):
+            raise AppError('Please select a deadline date before setting a deadline time.', 400)
         try:
-            new_deadline = parse_iso_datetime(data['deadline'], end_of_day_if_date_only=True)
+            new_deadline = parse_iso_datetime(raw_dl, end_of_day_if_date_only=True)
         except ValueError:
             raise AppError('Invalid deadline format', 400)
 

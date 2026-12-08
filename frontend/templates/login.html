@@ -1,9 +1,19 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Planova – Sign In</title>
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('planova-theme');
+                if (saved === 'light' || saved === 'dark') {
+                    document.documentElement.setAttribute('data-theme', saved);
+                }
+            } catch (e) {}
+        })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/planova-logo.svg') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
@@ -92,6 +102,11 @@
             });
             const data = await resp.json();
             if (resp.ok) {
+                try {
+                    if (data.theme === 'light' || data.theme === 'dark') {
+                        localStorage.setItem('planova-theme', data.theme);
+                    }
+                } catch (err) {}
                 window.location = '/';
             } else {
                 msg.className = 'auth-msg error';

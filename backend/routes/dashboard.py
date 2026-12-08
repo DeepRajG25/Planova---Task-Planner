@@ -1,5 +1,6 @@
 from flask import Blueprint, g, jsonify, render_template
 from ..routes.auth import login_required
+from ..services.feedback_service import get_feedback_options
 from ..services.task_service import get_dashboard_summary
 
 bp = Blueprint('dashboard', __name__)
@@ -9,7 +10,7 @@ bp = Blueprint('dashboard', __name__)
 @login_required
 def index():
     """Render the main dashboard template."""
-    return render_template('dashboard.html')
+    return render_template('dashboard.html', feedback_options=get_feedback_options())
 
 
 @bp.route('/summary', methods=['GET'])

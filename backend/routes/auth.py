@@ -92,6 +92,7 @@ def login():
     return jsonify({
         'message': 'Logged in',
         'full_name': user.full_name or user.username,
+        'theme': user.theme if user.theme in ('dark', 'light') else 'dark',
         'is_admin': bool(user.is_admin),
     }), 200
 

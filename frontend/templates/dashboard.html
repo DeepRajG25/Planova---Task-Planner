@@ -111,7 +111,7 @@
                     </select>
                 </div>
                 <div>
-                    <label for="dash-edit-deadline">Deadline Date</label>
+                    <label for="dash-edit-deadline">Deadline Date (Optional)</label>
                     <input id="dash-edit-deadline" type="date" name="deadline">
                 </div>
             </div>
@@ -123,6 +123,81 @@
         </form>
     </div>
 </div>
+
+<!-- Dashboard Bottom Feedback Section -->
+<section class="panel dash-feedback-card" id="dashboard-feedback-card" aria-labelledby="dash-feedback-heading">
+    <div class="dash-feedback-banner">
+        <div>
+            <h2 id="dash-feedback-heading" class="dash-feedback-title">Help Us Make Planova Better!</h2>
+            <p class="subtitle">Your feedback helps us improve Planova and build a better productivity experience.</p>
+        </div>
+        <div class="dash-feedback-actions">
+            <button type="button" id="dash-feedback-toggle-btn" class="btn-primary" aria-expanded="false" aria-controls="dash-feedback-panel">Give Feedback</button>
+            <a href="/feedback" id="dash-full-feedback-link" class="btn-secondary">Detailed Form</a>
+        </div>
+    </div>
+
+    <div id="dash-feedback-panel" class="dash-feedback-panel" style="display:none;">
+        <form id="dash-feedback-form" class="dash-feedback-form" novalidate>
+            <div class="dash-feedback-ratings-grid">
+                <div class="dash-feedback-rating-box">
+                    <span class="dash-feedback-rating-label">Overall Experience <span class="required-mark">*</span></span>
+                    <div class="star-rating-group dash-star-group" id="dash-overall-rating-group" data-field="overall_rating" role="radiogroup" aria-label="Overall Experience rating">
+                        {% for star in range(1, 6) %}
+                        <button type="button" class="star-btn" data-value="{{ star }}" role="radio" aria-checked="false" aria-label="{{ star }} star">
+                            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% for criterion in feedback_options.criteria %}
+                <div class="dash-feedback-rating-box">
+                    <span class="dash-feedback-rating-label">{{ criterion.label }} <span class="required-mark">*</span></span>
+                    <div class="star-rating-group dash-star-group" id="dash-{{ criterion.key }}-group" data-field="{{ criterion.key }}" role="radiogroup" aria-label="{{ criterion.label }} rating">
+                        {% for star in range(1, 6) %}
+                        <button type="button" class="star-btn" data-value="{{ star }}" role="radio" aria-checked="false" aria-label="{{ criterion.label }} {{ star }} star">
+                            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="feedback-bottom-grid">
+                <div>
+                    <span class="dash-feedback-rating-label" style="display:block; margin-bottom:0.45rem;">Would you recommend Planova? <span class="required-mark">*</span></span>
+                    <div class="radio-pill-group" id="dash-recommendation-group" role="radiogroup" aria-label="Would you recommend Planova?">
+                        {% for rec in feedback_options.recommendations %}
+                        <label class="choice-pill">
+                            <input type="radio" name="dash_recommendation" value="{{ rec }}">
+                            <span>{{ rec }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="anonymous-box">
+                    <label class="anonymous-toggle" for="dash-feedback-anonymous">
+                        <input type="checkbox" id="dash-feedback-anonymous" name="is_anonymous">
+                        <span>
+                            <strong>Submit anonymously</strong>
+                            <small>Hide your identity in admin feedback analytics.</small>
+                        </span>
+                    </label>
+                </div>
+            </div>
+
+            <div>
+                <label for="dash-feedback-suggestions" class="field-label-sm">Suggestions or Feature Requests (optional)</label>
+                <textarea id="dash-feedback-suggestions" name="suggestions" rows="2" maxlength="{{ feedback_options.max_suggestion_length }}" placeholder="Share quick thoughts to improve Planova..."></textarea>
+            </div>
+
+            <div class="feedback-submit-row">
+                <button type="submit" id="dash-feedback-submit-btn" class="btn-primary">Submit Feedback</button>
+            </div>
+        </form>
+    </div>
+</section>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
