@@ -19,16 +19,31 @@ BIRTHDAY_COLOR = '#eab308'
 VALID_BIRTHDAY_REMINDER_DAYS = (0, 1, 3, 7)
 
 
-def get_user_today(user_id: int) -> date:
-    """Return today's date in the user's configured timezone (fallback to local date)."""
+def get_user_now(user_id: int, tz_override: str | None = None) -> datetime:
+    """Return current naive local datetime in the user's configured timezone."""
     user = db.session.get(User, user_id)
     tz_name = (user.timezone if user and user.timezone else '').strip()
-    if tz_name:
+    override = (tz_override or '').strip()
+
+    chosen_tz = None
+    if tz_name and tz_name.upper() != 'UTC':
+        chosen_tz = tz_name
+    elif override:
+        chosen_tz = override
+    elif tz_name:
+        chosen_tz = tz_name
+
+    if chosen_tz:
         try:
-            return datetime.now(ZoneInfo(tz_name)).date()
+            return datetime.now(ZoneInfo(chosen_tz)).replace(tzinfo=None)
         except ZoneInfoNotFoundError:
             pass
-    return datetime.now().date()
+    return datetime.now()
+
+
+def get_user_today(user_id: int, tz_override: str | None = None) -> date:
+    """Return today's date in the user's configured timezone (fallback to local date)."""
+    return get_user_now(user_id, tz_override=tz_override).date()
 
 
 def birthday_date_for_year(dob: date, year: int) -> date:
@@ -163,6 +178,9 @@ def task_to_calendar_item(task: Task) -> dict:
 
 
 def list_calendar_items(user_id: int, start_str: str | None, end_str: str | None) -> list[dict]:
+    from .task_service import sync_recurring_tasks
+    sync_recurring_tasks(user_id)
+
     ev_query = CalendarEvent.query.filter_by(user_id=user_id, task_id=None)
     task_query = Task.query.filter(Task.user_id == user_id, Task.deadline.isnot(None))
 
@@ -207,6 +225,9 @@ def list_calendar_items(user_id: int, start_str: str | None, end_str: str | None
 
 
 def list_upcoming_items(user_id: int) -> list[dict]:
+    from .task_service import sync_recurring_tasks
+    sync_recurring_tasks(user_id)
+
     now = datetime.now()
     today_start = datetime.combine(now.date(), time.min)
     user_today = get_user_today(user_id)

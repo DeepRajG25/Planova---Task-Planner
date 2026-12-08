@@ -131,15 +131,15 @@ class PlanovaTestCase(unittest.TestCase):
         tomorrow = today + timedelta(days=1)
         next_week = today + timedelta(days=7)
 
-        t1 = self.client.post('/api/tasks/', json={
+        self.client.post('/api/tasks/', json={
             'title': 'Critical Exam Prep', 'priority': 'Critical', 'category': 'Academics', 'deadline': str(next_week)
-        }).get_json()
+        })
         t2 = self.client.post('/api/tasks/', json={
             'title': 'High Client Call', 'priority': 'High', 'category': 'Work', 'deadline': str(tomorrow)
         }).get_json()
-        t3 = self.client.post('/api/tasks/', json={
+        self.client.post('/api/tasks/', json={
             'title': 'Low Errand', 'priority': 'Low', 'category': 'Personal', 'deadline': str(today)
-        }).get_json()
+        })
 
         # Before completing any task, weekly completed count is 0
         summary1 = self.client.get('/summary').get_json()

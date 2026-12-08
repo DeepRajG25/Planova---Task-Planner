@@ -1,8 +1,61 @@
-from datetime import datetime, timedelta
+import json
+from datetime import datetime, time, timedelta
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from .. import db
-from ..models import BirthdayReminder, Notification, Task, utcnow_naive
-from .calendar_service import get_user_today, next_birthday_occurrence, parse_reminder_days_json
+from ..errors import AppError
+from ..models import BirthdayReminder, Notification, Task, User, utcnow_naive
+from .calendar_service import get_user_now, get_user_today, next_birthday_occurrence, parse_reminder_days_json
+
+DEFAULT_NOTIFICATION_PREFS = {
+    'deadline_reminders': True,
+    'overdue_alerts': True,
+    'task_completions': True,
+    'milestones': True,
+    'connections': True,
+    'birthdays': True,
+}
+
+
+def get_notification_preferences(user_id: int) -> dict[str, bool]:
+    """Return merged user notification preferences (all enabled by default)."""
+    prefs = dict(DEFAULT_NOTIFICATION_PREFS)
+    user = db.session.get(User, user_id)
+    if user and user.notification_prefs:
+        try:
+            stored = json.loads(user.notification_prefs)
+            if isinstance(stored, dict):
+                for key in DEFAULT_NOTIFICATION_PREFS:
+                    if key in stored:
+                        prefs[key] = bool(stored[key])
+        except (ValueError, TypeError):
+            pass
+    return prefs
+
+
+def update_notification_preferences(user_id: int, data: dict) -> dict[str, bool]:
+    """Validate and persist per-user notification preference toggles."""
+    user = db.session.get(User, user_id)
+    if not user:
+        raise AppError('User not found', 404)
+    if not isinstance(data, dict):
+        raise AppError('Preferences payload must be a JSON object', 400)
+
+    prefs = get_notification_preferences(user_id)
+    for key, val in data.items():
+        if key not in DEFAULT_NOTIFICATION_PREFS:
+            raise AppError(f'Unknown notification preference: {key}', 400)
+        if not isinstance(val, bool):
+            raise AppError(f'Preference "{key}" must be a boolean', 400)
+        prefs[key] = val
+
+    user.notification_prefs = json.dumps(prefs)
+    db.session.commit()
+    return prefs
+
+
+def is_notification_enabled(user_id: int, pref_key: str) -> bool:
+    return get_notification_preferences(user_id).get(pref_key, True)
 
 
 def notification_to_dict(notif: Notification) -> dict:
@@ -57,9 +110,18 @@ def create_notification(
     return notif
 
 
-def sync_task_deadline_notifications(user_id: int) -> None:
+def sync_task_deadline_notifications(user_id: int) -> int:
     """Generate idempotent notifications for overdue and due-soon (<24h) active tasks."""
-    now = datetime.now()
+    from .task_service import sync_recurring_tasks
+    sync_recurring_tasks(user_id)
+
+    prefs = get_notification_preferences(user_id)
+    allow_overdue = prefs.get('overdue_alerts', True)
+    allow_upcoming = prefs.get('deadline_reminders', True)
+    if not allow_overdue and not allow_upcoming:
+        return 0
+
+    now = get_user_now(user_id)
     soon_cutoff = now + timedelta(hours=24)
 
     active_with_deadline = (
@@ -70,24 +132,31 @@ def sync_task_deadline_notifications(user_id: int) -> None:
             Task.deadline <= soon_cutoff,
         )
         .order_by(Task.deadline.asc())
-        .limit(10)
+        .limit(15)
         .all()
     )
 
     today_str = now.date().isoformat()
-    created_any = False
+    created_count = 0
 
     for task in active_with_deadline:
+        rec_note = f' Recurring ({task.recurrence_rule.title()}).' if task.recurrence_rule else ''
         if task.deadline < now:
-            dedupe = f'task-overdue-{task.id}-{today_str}'
+            if not allow_overdue:
+                continue
+            dedupe = f'task-overdue-{task.id}-{task.deadline.date().isoformat()}-{today_str}'
             title = f'Overdue Task: {task.title}'
-            desc = f'Deadline passed ({task.deadline.strftime("%b %d, %Y")}). Priority: {task.priority}.'
-            cat = 'deadline'
+            desc = f'Deadline passed ({task.deadline.strftime("%b %d, %Y %I:%M %p")}). Priority: {task.priority}.{rec_note}'
+            cat = 'overdue'
+            link = '/tasks?filter=overdue'
         else:
-            dedupe = f'task-duesoon-{task.id}-{task.deadline.date().isoformat()}'
-            title = f'Due Soon: {task.title}'
-            desc = f'Scheduled deadline on {task.deadline.strftime("%b %d, %Y %I:%M %p")}. Priority: {task.priority}.'
+            if not allow_upcoming:
+                continue
+            dedupe = f'task-duesoon-{task.id}-{task.deadline.strftime("%Y%m%d%H%M")}'
+            title = f'Upcoming Deadline: {task.title}'
+            desc = f'Due soon on {task.deadline.strftime("%b %d, %Y %I:%M %p")}. Priority: {task.priority}.{rec_note}'
             cat = 'deadline'
+            link = '/tasks?filter=today'
 
         if not Notification.query.filter_by(user_id=user_id, dedupe_key=dedupe).first():
             notif = create_notification(
@@ -95,44 +164,207 @@ def sync_task_deadline_notifications(user_id: int) -> None:
                 title=title,
                 description=desc,
                 category=cat,
-                link='/tasks',
+                link=link,
                 dedupe_key=dedupe,
                 commit=False,
             )
             if notif:
-                created_any = True
+                created_count += 1
 
-    if created_any:
+    if created_count:
         try:
             db.session.commit()
         except IntegrityError:
             db.session.rollback()
+            return 0
+    return created_count
 
 
-def notify_task_completion_milestone(user_id: int) -> None:
-    """Create a real milestone notification when a user hits completion milestones."""
+def notify_task_completion_milestone(user_id: int, task: Task | None = None) -> None:
+    """Create task completion and cumulative/weekly milestone notifications respecting preferences."""
+    prefs = get_notification_preferences(user_id)
+    allow_completions = prefs.get('task_completions', True)
+    allow_milestones = prefs.get('milestones', True)
+
+    user_now = get_user_now(user_id)
     completed_count = Task.query.filter_by(user_id=user_id, status='Completed').count()
     milestones = {1, 5, 10, 25, 50, 100}
-    if completed_count in milestones:
-        label = 'first task' if completed_count == 1 else f'{completed_count} tasks'
+
+    # First completed task merges completion + milestone 1 into one notification
+    if completed_count == 1:
+        if allow_milestones or allow_completions:
+            task_name = task.title if task else 'your first task'
+            title = f'Milestone Reached: 1 Completed — {task.title}' if task else 'Milestone Reached: 1 Completed'
+            desc = (
+                f'You completed "{task_name}" ({task.category or "Other"} · {task.priority}) and reached your first task milestone in Planova.'
+                if task
+                else 'Great momentum — you have completed your first task in Planova.'
+            )
+            create_notification(
+                user_id=user_id,
+                title=title,
+                description=desc,
+                category='milestone',
+                link='/tasks?filter=completed',
+                dedupe_key='milestone-completed-1',
+            )
+        return
+
+    if task is not None and allow_completions:
+        done_dt = task.completed_at or user_now
+        rec_note = f' · Recurring ({task.recurrence_rule.title()})' if task.recurrence_rule else ''
+        create_notification(
+            user_id=user_id,
+            title=f'Task Completed: {task.title}',
+            description=f'Marked "{task.title}" ({task.category or "Other"} · {task.priority}{rec_note}) as completed on {done_dt.strftime("%b %d, %Y %I:%M %p")}.',
+            category='task',
+            link='/tasks?filter=completed',
+            dedupe_key=f'task-completed-{task.id}-{int(done_dt.timestamp())}',
+        )
+
+    if allow_milestones and completed_count in milestones:
         create_notification(
             user_id=user_id,
             title=f'Milestone Reached: {completed_count} Completed',
-            description=f'Great momentum — you have completed your {label} in Planova.',
-            category='task',
+            description=f'Great momentum — you have completed {completed_count} tasks in Planova.',
+            category='milestone',
             link='/',
             dedupe_key=f'milestone-completed-{completed_count}',
         )
 
+    if allow_milestones:
+        week_start_date = user_now.date() - timedelta(days=user_now.date().weekday())
+        week_start = datetime.combine(week_start_date, time.min)
+        week_end_excl = week_start + timedelta(days=7)
+        comp_expr = func.coalesce(Task.completed_at, Task.updated_at, Task.created_at)
+        weekly_completed = Task.query.filter(
+            Task.user_id == user_id,
+            Task.status == 'Completed',
+            comp_expr >= week_start,
+            comp_expr < week_end_excl,
+        ).count()
+        if weekly_completed in {5, 10, 20, 30}:
+            iso_year, iso_week, _ = user_now.date().isocalendar()
+            create_notification(
+                user_id=user_id,
+                title=f'Weekly Milestone: {weekly_completed} Tasks Completed This Week',
+                description=f'Weekly productivity milestone unlocked — {weekly_completed} tasks completed in Week {iso_week}, {iso_year}.',
+                category='milestone',
+                link='/',
+                dedupe_key=f'weekly-milestone-{iso_year}-W{iso_week:02d}-{weekly_completed}',
+            )
 
-def sync_birthday_notifications(user_id: int) -> None:
+
+def notify_connection_request_received(
+    recipient_user_id: int,
+    sender_user_id: int,
+    sender_name: str,
+    request_id: int | str | None = None,
+) -> Notification | None:
+    """Notify a user when another user sends them a connection request."""
+    if not is_notification_enabled(recipient_user_id, 'connections'):
+        return None
+    suffix = request_id if request_id is not None else sender_user_id
+    return create_notification(
+        user_id=recipient_user_id,
+        title=f'New Connection Request from {sender_name}',
+        description=f'{sender_name} wants to connect with you on Planova.',
+        category='connection',
+        link='/connections',
+        dedupe_key=f'conn-req-{recipient_user_id}-{suffix}',
+    )
+
+
+def notify_connection_request_accepted(
+    requester_user_id: int,
+    accepter_user_id: int,
+    accepter_name: str,
+    request_id: int | str | None = None,
+) -> Notification | None:
+    """Notify a requester when their connection request is accepted."""
+    if not is_notification_enabled(requester_user_id, 'connections'):
+        return None
+    suffix = request_id if request_id is not None else accepter_user_id
+    return create_notification(
+        user_id=requester_user_id,
+        title=f'{accepter_name} Accepted Your Connection Request',
+        description=f'{accepter_name} accepted your connection request. You are now connected on Planova.',
+        category='connection',
+        link='/connections',
+        dedupe_key=f'conn-acc-{requester_user_id}-{suffix}',
+    )
+
+
+def notify_new_connection(
+    user_id: int,
+    connected_user_id: int,
+    connected_name: str,
+    connection_id: int | str | None = None,
+) -> Notification | None:
+    """Notify a user when they become connected with another Planova member."""
+    if not is_notification_enabled(user_id, 'connections'):
+        return None
+    suffix = connection_id if connection_id is not None else connected_user_id
+    return create_notification(
+        user_id=user_id,
+        title=f'Connected with {connected_name}',
+        description=f'You are now connected with {connected_name} on Planova.',
+        category='connection',
+        link='/connections',
+        dedupe_key=f'conn-new-{user_id}-{suffix}',
+    )
+
+
+def notify_connection_request_declined(
+    requester_user_id: int,
+    decliner_user_id: int,
+    decliner_name: str,
+    request_id: int | str | None = None,
+) -> Notification | None:
+    """Optionally notify a requester when their connection request is declined."""
+    if not is_notification_enabled(requester_user_id, 'connections'):
+        return None
+    suffix = request_id if request_id is not None else decliner_user_id
+    return create_notification(
+        user_id=requester_user_id,
+        title='Connection Request Declined',
+        description=f'{decliner_name} declined your connection request.',
+        category='connection',
+        link='/connections',
+        dedupe_key=f'conn-dec-{requester_user_id}-{suffix}',
+    )
+
+
+def notify_connection_request_cancelled(
+    recipient_user_id: int,
+    sender_user_id: int,
+    sender_name: str,
+    request_id: int | str | None = None,
+) -> Notification | None:
+    """Optionally notify a recipient when a pending connection request is cancelled."""
+    if not is_notification_enabled(recipient_user_id, 'connections'):
+        return None
+    suffix = request_id if request_id is not None else sender_user_id
+    return create_notification(
+        user_id=recipient_user_id,
+        title='Connection Request Cancelled',
+        description=f'{sender_name} cancelled their pending connection request.',
+        category='connection',
+        link='/connections',
+        dedupe_key=f'conn-can-{recipient_user_id}-{suffix}',
+    )
+
+
+def sync_birthday_notifications(user_id: int) -> int:
     """Generate idempotent birthday reminder notifications respecting user timezone & preferences."""
+    if not is_notification_enabled(user_id, 'birthdays'):
+        return 0
     user_today = get_user_today(user_id)
     birthdays = BirthdayReminder.query.filter_by(user_id=user_id).all()
     if not birthdays:
-        return
+        return 0
 
-    created_any = False
+    created_count = 0
     for b in birthdays:
         occ_date, days_left = next_birthday_occurrence(b.date_of_birth, user_today)
         prefs = parse_reminder_days_json(b.reminder_days)
@@ -163,13 +395,28 @@ def sync_birthday_notifications(user_id: int) -> None:
             commit=False,
         )
         if notif:
-            created_any = True
+            created_count += 1
 
-    if created_any:
+    if created_count:
         try:
             db.session.commit()
         except IntegrityError:
             db.session.rollback()
+            return 0
+    return created_count
+
+
+def run_scheduled_notification_sync() -> dict:
+    """Synchronize deadline and birthday notifications for all users (scheduler / cron entrypoint)."""
+    user_ids = [row[0] for row in db.session.query(User.id).all()]
+    total_created = 0
+    for uid in user_ids:
+        total_created += sync_task_deadline_notifications(uid)
+        total_created += sync_birthday_notifications(uid)
+    return {
+        'users_synced': len(user_ids),
+        'created_notifications': total_created,
+    }
 
 
 def list_user_notifications(user_id: int, limit: int = 20) -> dict:

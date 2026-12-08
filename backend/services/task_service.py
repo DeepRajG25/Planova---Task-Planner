@@ -1,9 +1,12 @@
-from datetime import datetime, time, timedelta
+import calendar as py_calendar
+import uuid
+from datetime import date, datetime, time, timedelta
 from sqlalchemy import case, func, or_
 from .. import db
 from ..errors import AppError
 from ..models import Goal, Task
 from ..validators import parse_iso_datetime, sanitize_text
+from .calendar_service import get_user_now
 from .notification_service import notify_task_completion_milestone
 
 VALID_PRIORITIES = ('Critical', 'High', 'Medium', 'Low')
@@ -12,6 +15,235 @@ PRIORITY_ORDER = {'Critical': 1, 'High': 2, 'Medium': 3, 'Low': 4}
 PRIORITY_WEIGHTS = {'Critical': 400, 'High': 300, 'Medium': 200, 'Low': 100}
 VALID_STATUSES = ('Pending', 'In Progress', 'Completed', 'Overdue')
 DEFAULT_CATEGORIES = ('Academics', 'Personal', 'Work', 'Projects', 'Health', 'Other')
+VALID_RECURRENCE_RULES = ('daily', 'weekly', 'monthly')
+RECURRENCE_LABELS = {'daily': 'Daily', 'weekly': 'Weekly', 'monthly': 'Monthly'}
+
+
+def normalize_recurrence_rule(val) -> str | None:
+    """Normalize an optional recurrence setting to None, 'daily', 'weekly', or 'monthly'."""
+    cleaned = sanitize_text(val or '', max_length=40, allow_newlines=False).lower()
+    if not cleaned or cleaned in ('none', 'does not repeat', 'never'):
+        return None
+    if cleaned not in VALID_RECURRENCE_RULES:
+        raise AppError('Repeat setting must be none, daily, weekly, or monthly', 400)
+    return cleaned
+
+
+def _add_months_anchored(base_date: date, anchor_day: int, months: int) -> date:
+    total_months = base_date.year * 12 + (base_date.month - 1) + months
+    target_year, zero_month = divmod(total_months, 12)
+    target_month = zero_month + 1
+    max_day = py_calendar.monthrange(target_year, target_month)[1]
+    return date(target_year, target_month, min(anchor_day, max_day))
+
+
+def next_recurrence_date(current_date: date, anchor_date: date, rule: str) -> date:
+    """Compute the single immediately following occurrence date, clamping month-end days safely."""
+    if rule == 'daily':
+        return current_date + timedelta(days=1)
+    if rule == 'weekly':
+        return current_date + timedelta(days=7)
+    if rule == 'monthly':
+        return _add_months_anchored(current_date, anchor_date.day, 1)
+    raise ValueError(f'Unsupported recurrence rule: {rule}')
+
+
+def next_future_recurrence_date(current_date: date, anchor_date: date, rule: str, after_date: date) -> date:
+    """Compute the first occurrence strictly after max(current_date, after_date) in O(1)."""
+    cutoff = max(current_date, after_date)
+    if rule == 'daily':
+        return cutoff + timedelta(days=1)
+    if rule == 'weekly':
+        if current_date >= cutoff:
+            return current_date + timedelta(days=7)
+        weeks = ((cutoff - current_date).days // 7) + 1
+        return current_date + timedelta(days=7 * weeks)
+    if rule == 'monthly':
+        months_diff = (cutoff.year - current_date.year) * 12 + (cutoff.month - current_date.month)
+        step = max(1, months_diff)
+        candidate = _add_months_anchored(current_date, anchor_date.day, step)
+        if candidate <= cutoff:
+            candidate = _add_months_anchored(current_date, anchor_date.day, step + 1)
+        return candidate
+    return next_recurrence_date(current_date, anchor_date, rule)
+
+
+def latest_elapsed_recurrence_date(current_date: date, anchor_date: date, rule: str, up_to_date: date) -> date:
+    """Return the latest scheduled occurrence <= up_to_date without creating intermediate duplicates."""
+    if rule == 'daily':
+        return max(current_date, up_to_date)
+    if rule == 'weekly':
+        if up_to_date <= current_date:
+            return current_date
+        weeks = (up_to_date - current_date).days // 7
+        return current_date + timedelta(days=7 * weeks)
+    if rule == 'monthly':
+        if up_to_date <= current_date:
+            return current_date
+        months_diff = (up_to_date.year - current_date.year) * 12 + (up_to_date.month - current_date.month)
+        candidate = _add_months_anchored(current_date, anchor_date.day, months_diff)
+        if candidate > up_to_date and months_diff > 0:
+            candidate = _add_months_anchored(current_date, anchor_date.day, months_diff - 1)
+        return candidate
+    return current_date
+
+
+def _task_scheduled_date(task: Task, fallback_date: date) -> date:
+    if task.deadline:
+        return task.deadline.date()
+    if task.start_date:
+        return task.start_date.date()
+    return task.recurrence_anchor_date or (task.created_at.date() if task.created_at else fallback_date)
+
+
+def _shift_task_dates(task: Task, target_primary_date: date) -> tuple[datetime | None, datetime | None]:
+    """Shift start_date and deadline onto target_primary_date while preserving times and day span."""
+    if task.deadline is not None:
+        new_deadline = datetime.combine(target_primary_date, task.deadline.time())
+        if task.start_date is not None:
+            span_days = (task.deadline.date() - task.start_date.date()).days
+            new_start = datetime.combine(target_primary_date - timedelta(days=span_days), task.start_date.time())
+        else:
+            new_start = None
+        return new_start, new_deadline
+
+    if task.start_date is not None:
+        return datetime.combine(target_primary_date, task.start_date.time()), None
+
+    return datetime.combine(target_primary_date, time.min), None
+
+
+def _spawn_next_occurrence_for_completed(task: Task, user_today: date, now: datetime) -> Task | None:
+    """Generate the next Pending occurrence for a completed recurring task at most once."""
+    rule = normalize_recurrence_rule(task.recurrence_rule)
+    if not rule or task.recurrence_spawned:
+        return None
+
+    series_id = task.recurrence_series_id or str(uuid.uuid4())
+    task.recurrence_series_id = series_id
+
+    existing_active = Task.query.filter(
+        Task.user_id == task.user_id,
+        Task.recurrence_series_id == series_id,
+        Task.status != 'Completed',
+        Task.id != task.id,
+    ).first()
+    if existing_active:
+        task.recurrence_spawned = True
+        return None
+
+    base_date = _task_scheduled_date(task, user_today)
+    anchor_date = task.recurrence_anchor_date or base_date
+    task.recurrence_anchor_date = anchor_date
+
+    next_date = next_future_recurrence_date(base_date, anchor_date, rule, user_today)
+    new_start, new_deadline = _shift_task_dates(task, next_date)
+
+    duplicate_on_date = Task.query.filter(
+        Task.user_id == task.user_id,
+        Task.recurrence_series_id == series_id,
+        Task.id != task.id,
+        Task.deadline == new_deadline,
+        Task.start_date == new_start,
+    ).first()
+    if duplicate_on_date:
+        task.recurrence_spawned = True
+        return None
+
+    next_task = Task(
+        user_id=task.user_id,
+        title=task.title,
+        description=task.description,
+        start_date=new_start,
+        deadline=new_deadline,
+        status='Pending',
+        priority=task.priority,
+        category=task.category,
+        updated_at=now,
+        completed_at=None,
+        urgency=task.urgency,
+        importance=task.importance,
+        recurrence_rule=rule,
+        recurrence_series_id=series_id,
+        recurrence_anchor_date=anchor_date,
+        recurrence_spawned=False,
+        goal_id=task.goal_id,
+    )
+    task.recurrence_spawned = True
+    db.session.add(next_task)
+    return next_task
+
+
+def sync_recurring_tasks(user_id: int, tz_override: str | None = None) -> None:
+    """Advance incomplete recurring tasks whose period ended without duplicating completed history."""
+    recurring = Task.query.filter(
+        Task.user_id == user_id,
+        Task.recurrence_rule.isnot(None),
+    ).all()
+    if not recurring:
+        return
+
+    user_now = get_user_now(user_id, tz_override=tz_override)
+    user_today = user_now.date()
+    changed = False
+
+    active_series_ids = {
+        t.recurrence_series_id
+        for t in recurring
+        if t.recurrence_series_id and t.status != 'Completed'
+    }
+
+    for task in recurring:
+        try:
+            rule = normalize_recurrence_rule(task.recurrence_rule)
+        except AppError:
+            continue
+        if not rule:
+            continue
+
+        if not task.recurrence_series_id:
+            task.recurrence_series_id = str(uuid.uuid4())
+            changed = True
+
+        base_date = _task_scheduled_date(task, user_today)
+        anchor_date = task.recurrence_anchor_date or base_date
+        if task.recurrence_anchor_date is None:
+            task.recurrence_anchor_date = anchor_date
+            changed = True
+
+        if task.status != 'Completed':
+            next_period = next_recurrence_date(base_date, anchor_date, rule)
+            if user_today >= next_period:
+                latest_slot = latest_elapsed_recurrence_date(base_date, anchor_date, rule, user_today)
+                if latest_slot > base_date:
+                    new_start, new_deadline = _shift_task_dates(task, latest_slot)
+                    task.start_date = new_start
+                    task.deadline = new_deadline
+                    if task.status == 'Overdue':
+                        task.status = 'Pending'
+                    task.updated_at = user_now
+                    changed = True
+        elif not task.recurrence_spawned and task.recurrence_series_id not in active_series_ids:
+            next_period = next_recurrence_date(base_date, anchor_date, rule)
+            if user_today >= next_period:
+                spawned = _spawn_next_occurrence_for_completed(task, user_today, user_now)
+                if spawned:
+                    active_series_ids.add(task.recurrence_series_id)
+                    changed = True
+
+    if changed:
+        db.session.commit()
+
+
+def _scheduled_in_range_filter(start_dt: datetime, end_dt_exclusive: datetime):
+    """Match tasks whose deadline (or start_date when undated) falls in [start_dt, end_dt_exclusive)."""
+    return or_(
+        (Task.deadline.isnot(None)) & (Task.deadline >= start_dt) & (Task.deadline < end_dt_exclusive),
+        (Task.deadline.is_(None))
+        & (Task.start_date.isnot(None))
+        & (Task.start_date >= start_dt)
+        & (Task.start_date < end_dt_exclusive),
+    )
 
 
 def compute_urgency_score(task: Task, now: datetime | None = None) -> int:
@@ -65,6 +297,8 @@ def task_to_dict(task: Task, now: datetime | None = None) -> dict:
         'urgency': task.urgency,
         'importance': task.importance,
         'recurrence_rule': task.recurrence_rule,
+        'recurrence_label': RECURRENCE_LABELS.get(task.recurrence_rule) if task.recurrence_rule else None,
+        'recurrence_series_id': task.recurrence_series_id,
         'goal_id': task.goal_id,
     }
 
@@ -99,19 +333,39 @@ def list_categories(user_id: int) -> list[str]:
 
 def list_tasks(user_id: int, args) -> list[dict]:
     """Filter and sort tasks belonging to user_id."""
+    tz_override = args.get('tz')
+    sync_recurring_tasks(user_id, tz_override=tz_override)
+
     query = Task.query.filter_by(user_id=user_id)
     now = datetime.now()
-    today_start = datetime.combine(now.date(), time.min)
-    today_end = datetime.combine(now.date(), time(23, 59, 59))
+    user_today = get_user_now(user_id, tz_override=tz_override).date()
+    today_start = datetime.combine(user_today, time.min)
+    tomorrow_start = today_start + timedelta(days=1)
 
+    status = args.get('status')
     preset = (args.get('filter') or '').strip().lower()
     if preset == 'today':
-        query = query.filter(
-            or_(
-                (Task.deadline >= today_start) & (Task.deadline <= today_end),
-                (Task.deadline.is_(None)) & (Task.start_date >= today_start) & (Task.start_date <= today_end),
-            )
-        )
+        query = query.filter(_scheduled_in_range_filter(today_start, tomorrow_start))
+    elif preset == 'tomorrow':
+        day_after_tomorrow = tomorrow_start + timedelta(days=1)
+        query = query.filter(_scheduled_in_range_filter(tomorrow_start, day_after_tomorrow))
+        if status != 'Completed':
+            query = query.filter(Task.status != 'Completed')
+    elif preset == 'this_week':
+        week_start_date = user_today - timedelta(days=user_today.weekday())
+        week_start = datetime.combine(week_start_date, time.min)
+        week_end_excl = week_start + timedelta(days=7)
+        query = query.filter(_scheduled_in_range_filter(week_start, week_end_excl))
+        if status != 'Completed':
+            query = query.filter(Task.status != 'Completed')
+    elif preset == 'this_month':
+        month_start_date = user_today.replace(day=1)
+        last_day = py_calendar.monthrange(user_today.year, user_today.month)[1]
+        month_start = datetime.combine(month_start_date, time.min)
+        month_end_excl = datetime.combine(user_today.replace(day=last_day) + timedelta(days=1), time.min)
+        query = query.filter(_scheduled_in_range_filter(month_start, month_end_excl))
+        if status != 'Completed':
+            query = query.filter(Task.status != 'Completed')
     elif preset == 'upcoming':
         query = query.filter(Task.deadline >= today_start, Task.status != 'Completed')
     elif preset == 'overdue':
@@ -146,7 +400,6 @@ def list_tasks(user_id: int, args) -> list[dict]:
         except ValueError:
             raise AppError('Invalid to_date format (expected YYYY-MM-DD)', 400)
 
-    status = args.get('status')
     if status:
         query = query.filter_by(status=status)
 
@@ -227,6 +480,16 @@ def create_task(user_id: int, data: dict) -> dict:
 
     goal_id = _validate_goal_ownership(user_id, data.get('goal_id'))
     description = sanitize_text(data.get('description') or '', max_length=2000) or None
+    recurrence_rule = normalize_recurrence_rule(data.get('recurrence_rule'))
+    user_today = get_user_now(user_id, tz_override=data.get('tz')).date()
+
+    series_id = None
+    anchor_date = None
+    if recurrence_rule:
+        series_id = str(uuid.uuid4())
+        if start_date is None and deadline is None:
+            start_date = datetime.combine(user_today, time.min)
+        anchor_date = deadline.date() if deadline else start_date.date()
 
     now = datetime.now()
     task = Task(
@@ -242,14 +505,24 @@ def create_task(user_id: int, data: dict) -> dict:
         completed_at=now if status == 'Completed' else None,
         urgency=bool(data.get('urgency', False)),
         importance=bool(data.get('importance', False)),
-        recurrence_rule=sanitize_text(data.get('recurrence_rule'), max_length=100, allow_newlines=False) or None,
+        recurrence_rule=recurrence_rule,
+        recurrence_series_id=series_id,
+        recurrence_anchor_date=anchor_date,
+        recurrence_spawned=False,
         goal_id=goal_id,
     )
     db.session.add(task)
+    spawned = None
+    if status == 'Completed' and recurrence_rule:
+        db.session.flush()
+        spawned = _spawn_next_occurrence_for_completed(task, user_today, now)
     db.session.commit()
     if status == 'Completed':
-        notify_task_completion_milestone(user_id)
-    return task_to_dict(task, now)
+        notify_task_completion_milestone(user_id, task=task)
+    result = task_to_dict(task, now)
+    if spawned:
+        result['next_occurrence'] = task_to_dict(spawned, now)
+    return result
 
 
 def update_task(user_id: int, task_id: int, data: dict) -> dict:
@@ -312,16 +585,37 @@ def update_task(user_id: int, task_id: int, data: dict) -> dict:
         task.urgency = bool(data['urgency'])
     if 'importance' in data:
         task.importance = bool(data['importance'])
+
+    user_today = get_user_now(user_id, tz_override=data.get('tz')).date()
+    date_changed = 'deadline' in data or 'start_date' in data
     if 'recurrence_rule' in data:
-        task.recurrence_rule = sanitize_text(data['recurrence_rule'], max_length=100, allow_newlines=False) or None
+        old_rule = task.recurrence_rule
+        new_rule = normalize_recurrence_rule(data.get('recurrence_rule'))
+        task.recurrence_rule = new_rule
+        if new_rule:
+            if not task.recurrence_series_id:
+                task.recurrence_series_id = str(uuid.uuid4())
+            if task.deadline is None and task.start_date is None:
+                task.start_date = datetime.combine(user_today, time.min)
+            if new_rule != old_rule or date_changed or task.recurrence_anchor_date is None:
+                task.recurrence_anchor_date = (task.deadline or task.start_date).date()
+    elif date_changed and task.recurrence_rule and (task.deadline or task.start_date):
+        task.recurrence_anchor_date = (task.deadline or task.start_date).date()
+
     if 'goal_id' in data:
         task.goal_id = _validate_goal_ownership(user_id, data['goal_id'])
 
     task.updated_at = now
+    spawned = None
+    if became_completed and task.recurrence_rule:
+        spawned = _spawn_next_occurrence_for_completed(task, user_today, now)
     db.session.commit()
     if became_completed:
-        notify_task_completion_milestone(user_id)
-    return task_to_dict(task, now)
+        notify_task_completion_milestone(user_id, task=task)
+    result = task_to_dict(task, now)
+    if spawned:
+        result['next_occurrence'] = task_to_dict(spawned, now)
+    return result
 
 
 def delete_task(user_id: int, task_id: int) -> None:
@@ -332,6 +626,7 @@ def delete_task(user_id: int, task_id: int) -> None:
 
 def get_dashboard_summary(user_id: int) -> dict:
     """Compute dashboard statistics, focus list, upcoming deadlines, priority breakdown, and weekly completions."""
+    sync_recurring_tasks(user_id)
     now = datetime.now()
     all_tasks = Task.query.filter_by(user_id=user_id).all()
 

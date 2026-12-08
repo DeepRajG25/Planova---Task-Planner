@@ -18,6 +18,15 @@ const state = {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
+    const initialFilter = new URLSearchParams(window.location.search).get('filter');
+    if (initialFilter) {
+        const matchBtn = document.querySelector(`#filter-tabs .tab-btn[data-filter="${CSS.escape(initialFilter)}"]`);
+        if (matchBtn) {
+            document.querySelectorAll('#filter-tabs .tab-btn').forEach(b => b.classList.remove('active'));
+            matchBtn.classList.add('active');
+            state.filter = initialFilter;
+        }
+    }
     bindEvents();
     loadCategories();
     loadTasks();
@@ -157,6 +166,30 @@ function buildDeadlineValue(dateStr, timeStr) {
     return dateStr;
 }
 
+function getBrowserTimezone() {
+    try {
+        return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    } catch (_) {
+        return '';
+    }
+}
+
+function getEmptyTasksMessage() {
+    const hasExtra = Boolean(state.priority || state.category || state.search || state.fromDate || state.toDate);
+    if (hasExtra) return 'No tasks match your current filters.';
+    const labels = {
+        today: 'No tasks scheduled for today.',
+        tomorrow: 'No tasks scheduled for tomorrow.',
+        this_week: 'No tasks scheduled for this week.',
+        this_month: 'No tasks scheduled for this month.',
+        upcoming: 'No upcoming tasks found.',
+        overdue: 'No overdue tasks. You are all caught up.',
+        high_priority: 'No high-priority tasks found.',
+        completed: 'No completed tasks yet.',
+    };
+    return labels[state.filter] || 'No tasks match your current filters.';
+}
+
 async function loadTasks() {
     const params = new URLSearchParams();
     if (state.filter && state.filter !== 'all') params.set('filter', state.filter);
@@ -165,6 +198,8 @@ async function loadTasks() {
     if (state.search) params.set('search', state.search);
     if (state.fromDate) params.set('from_date', state.fromDate);
     if (state.toDate) params.set('to_date', state.toDate);
+    const tz = getBrowserTimezone();
+    if (tz) params.set('tz', tz);
     const [sortField, sortDir] = state.sort.split(':');
     params.set('sort', sortField);
     params.set('dir', sortDir);
@@ -181,6 +216,7 @@ async function loadTasks() {
         ul.innerHTML = '';
 
         if (!tasks.length) {
+            emptyMsg.textContent = getEmptyTasksMessage();
             emptyMsg.style.display = 'block';
             return;
         }
@@ -215,6 +251,11 @@ function renderTaskItem(task) {
     const startLabel = task.start_date ? `Start: ${formatDateLabel(task.start_date)}` : '';
     const deadlineLabel = task.deadline ? `Due: ${formatDateLabel(task.deadline)}` : 'No deadline';
     const overdueTag = task.is_overdue ? '<span class="badge badge-overdue">Overdue</span>' : '';
+    const repeatTag = task.recurrence_rule
+        ? `<span class="badge badge-repeat" title="Repeats ${escapeHtml(task.recurrence_label || task.recurrence_rule)}">`
+            + '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>'
+            + ` Repeats ${escapeHtml(task.recurrence_label || task.recurrence_rule)}</span>`
+        : '';
 
     li.innerHTML = `
         <input type="checkbox" class="task-check" ${isCompleted ? 'checked' : ''} aria-label="Mark completed">
@@ -224,6 +265,7 @@ function renderTaskItem(task) {
                 <span class="badge ${priorityClass}">${escapeHtml(task.priority_code || '')} · ${escapeHtml(task.priority)}</span>
                 <span class="badge badge-category">${escapeHtml(task.category || 'Other')}</span>
                 <span class="badge badge-status">${escapeHtml(task.status)}</span>
+                ${repeatTag}
                 ${overdueTag}
             </div>
             ${task.description ? `<p class="task-desc">${escapeHtml(task.description)}</p>` : ''}
@@ -270,6 +312,8 @@ async function createTask(event) {
         category,
         start_date: startDate,
         deadline: buildDeadlineValue(deadlineDate, deadlineTime),
+        recurrence_rule: form.recurrence_rule ? (form.recurrence_rule.value || null) : null,
+        tz: getBrowserTimezone() || null,
     };
 
     try {
@@ -285,6 +329,7 @@ async function createTask(event) {
         form.category.value = 'Other';
         document.getElementById('new-custom-category').style.display = 'none';
         showToast('Task added.', 'success');
+        window.dispatchEvent(new CustomEvent('planova:refreshnotifications'));
         await loadCategories();
         loadTasks();
     } catch (e) {
@@ -309,6 +354,9 @@ function openEditModal(task) {
     } else {
         form.deadline.value = '';
         form.deadline_time.value = '';
+    }
+    if (form.recurrence_rule) {
+        form.recurrence_rule.value = task.recurrence_rule || '';
     }
     document.getElementById('edit-modal').style.display = 'flex';
 }
@@ -339,6 +387,8 @@ async function submitEditTask(event) {
         category: resolveCategoryValue(form.category, document.getElementById('edit-custom-category')),
         start_date: startDate,
         deadline: buildDeadlineValue(deadlineDate, deadlineTime),
+        recurrence_rule: form.recurrence_rule ? (form.recurrence_rule.value || null) : null,
+        tz: getBrowserTimezone() || null,
     };
     const ok = await updateTask(taskId, payload, 'Task updated.');
     if (ok) {
@@ -348,18 +398,30 @@ async function submitEditTask(event) {
 }
 
 async function updateTask(taskId, data, successMsg = null) {
+    const payload = { ...data };
+    if (!payload.tz) {
+        const tz = getBrowserTimezone();
+        if (tz) payload.tz = tz;
+    }
     try {
         const resp = await fetch(`/api/tasks/${taskId}`, {
             method: 'PATCH',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify(data),
+            body: JSON.stringify(payload),
         });
         const body = await resp.json();
         if (!resp.ok) {
             showToast(body.error || `HTTP ${resp.status}`, 'error');
             return false;
         }
-        if (successMsg) showToast(successMsg, 'success');
+        if (body.next_occurrence) {
+            const nextRef = body.next_occurrence.deadline || body.next_occurrence.start_date;
+            const nextDateStr = nextRef ? formatDateLabel(nextRef) : 'next cycle';
+            showToast(`Task completed! Next occurrence scheduled (${nextDateStr}).`, 'success');
+        } else if (successMsg) {
+            showToast(successMsg, 'success');
+        }
+        window.dispatchEvent(new CustomEvent('planova:refreshnotifications'));
         loadTasks();
         return true;
     } catch (e) {

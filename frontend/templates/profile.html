@@ -10,25 +10,49 @@
 </div>
 
 <!-- Profile Picture Card & Avatar Picker -->
-<section class="panel avatar-preview-card" id="profile-avatar-card">
+<section class="panel avatar-preview-card" id="profile-avatar-card" data-has-custom="{{ 'true' if profile.has_custom_avatar else 'false' }}">
     <div class="avatar-preview-frame">
         <img id="profile-avatar-preview" src="{{ profile.avatar_url }}" alt="Selected profile avatar" class="avatar-preview-img">
     </div>
-    <div>
-        <h2 class="panel-title" style="margin-bottom:0.2rem;">Profile Picture</h2>
-        <p class="subtitle">Choose your avatar from the options below</p>
+    <div class="avatar-preview-body">
+        <div class="avatar-preview-head">
+            <div>
+                <h2 id="profile-card-user-name" class="panel-title" style="margin-bottom:0.2rem;">{{ profile.full_name or profile.username }}</h2>
+                <p id="profile-avatar-status" class="subtitle">
+                    {% if profile.has_custom_avatar %}Custom profile picture active{% else %}Using assigned Planova avatar · Upload your own JPG, PNG, or WEBP (max 2 MB){% endif %}
+                </p>
+            </div>
+        </div>
+        <div class="avatar-upload-actions">
+            <input id="custom-avatar-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden>
+            <button type="button" id="change-picture-btn" class="btn-primary btn-sm">Change Profile Picture</button>
+            <button
+                type="button"
+                id="remove-custom-avatar-btn"
+                class="btn-secondary btn-sm"
+                {% if not profile.has_custom_avatar %}style="display:none;"{% endif %}
+            >Remove Custom Picture</button>
+        </div>
+        <div id="custom-avatar-preview-actions" class="avatar-preview-confirm" style="display:none;">
+            <span id="custom-avatar-selected-info" class="subtitle"></span>
+            <div class="avatar-confirm-btns">
+                <button type="button" id="save-custom-avatar-btn" class="btn-primary btn-sm">Save Picture</button>
+                <button type="button" id="cancel-custom-avatar-btn" class="btn-secondary btn-sm">Cancel</button>
+            </div>
+        </div>
     </div>
 </section>
 
 <section class="panel" aria-label="Avatar options">
+    <p class="subtitle" style="margin-bottom:0.75rem;">Or choose one of Planova's default avatars:</p>
     <div id="avatar-picker-grid" class="avatar-grid">
         {% for av in avatars %}
         <button
             type="button"
-            class="avatar-tile{% if profile.avatar == av %} is-selected{% endif %}"
+            class="avatar-tile{% if not profile.has_custom_avatar and profile.avatar == av %} is-selected{% endif %}"
             data-avatar="{{ av }}"
             aria-label="Select {{ av }}"
-            aria-pressed="{{ 'true' if profile.avatar == av else 'false' }}"
+            aria-pressed="{{ 'true' if not profile.has_custom_avatar and profile.avatar == av else 'false' }}"
         >
             <img src="{{ url_for('static', filename='img/avatars/' ~ av ~ '.svg') }}" alt="{{ av }}" class="avatar-tile-img">
         </button>
@@ -62,8 +86,8 @@
 </section>
 
 <!-- Profile Update Form -->
-<section class="panel">
-    <h2 class="panel-title">Personal Information</h2>
+<section class="panel" id="edit-profile-section">
+    <h2 class="panel-title">Edit Profile &amp; Personal Information</h2>
     <form id="profile-form" class="profile-form" novalidate>
         <div class="modal-row">
             <div class="field">
@@ -91,6 +115,33 @@
             <button type="submit" id="save-profile-btn" class="btn-primary">Save Changes</button>
         </div>
     </form>
+</section>
+
+<!-- Notification Preferences -->
+<section class="panel" id="notification-preferences-section">
+    <h2 class="panel-title">Notification Preferences</h2>
+    <p class="subtitle" style="margin-bottom:0.85rem;">Choose which alerts appear in your Planova notification center.</p>
+    <div id="notif-prefs-grid" class="notif-prefs-grid">
+        <label class="choice-pill notif-pref-item"><input type="checkbox" name="deadline_reminders" checked> Upcoming Deadline Reminders</label>
+        <label class="choice-pill notif-pref-item"><input type="checkbox" name="overdue_alerts" checked> Overdue Task Alerts</label>
+        <label class="choice-pill notif-pref-item"><input type="checkbox" name="task_completions" checked> Task Completions</label>
+        <label class="choice-pill notif-pref-item"><input type="checkbox" name="milestones" checked> Productivity Milestones</label>
+        <label class="choice-pill notif-pref-item"><input type="checkbox" name="connections" checked> Connection &amp; Friend Updates</label>
+        <label class="choice-pill notif-pref-item"><input type="checkbox" name="birthdays" checked> Birthday Reminders</label>
+    </div>
+</section>
+
+<!-- My Connections Summary on Profile -->
+<section class="panel" id="profile-connections-section">
+    <div class="panel-header-row">
+        <div class="notif-header-title-group">
+            <h2 class="panel-title">My Connections</h2>
+            <span id="profile-connections-count" class="badge conn-badge-connected">0</span>
+        </div>
+        <a href="/connections" class="panel-link">Find People &amp; Manage Connections &rarr;</a>
+    </div>
+    <div id="profile-connections-list" class="conn-grid"></div>
+    <p id="profile-connections-empty" class="empty-state" style="display:none;">No connections yet. Visit People &amp; Connections to connect with others.</p>
 </section>
 
 <!-- Danger Zone -->

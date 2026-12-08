@@ -1,8 +1,15 @@
-from flask import Blueprint, g, jsonify, render_template, request, session
+from flask import Blueprint, Response, g, jsonify, render_template, request, session
 from ..errors import AppError
 from ..routes.auth import login_required
 from ..services.auth_service import VALID_AVATARS
-from ..services.profile_service import delete_account, get_profile, update_profile
+from ..services.profile_service import (
+    delete_account,
+    get_custom_profile_picture,
+    get_profile,
+    remove_custom_profile_picture,
+    update_profile,
+    upload_custom_profile_picture,
+)
 
 bp = Blueprint('profile', __name__)
 
@@ -20,6 +27,34 @@ def profile_page():
 def read_profile():
     """Return the authenticated user's profile details."""
     return jsonify(get_profile(g.current_user.id))
+
+
+@bp.route('/api/profile/avatar', methods=['POST'])
+@login_required
+def upload_avatar():
+    """Upload or replace the authenticated user's custom profile picture."""
+    file_storage = request.files.get('avatar_file') or request.files.get('file') or request.files.get('image')
+    return jsonify(upload_custom_profile_picture(g.current_user.id, file_storage)), 200
+
+
+@bp.route('/api/profile/avatar', methods=['DELETE'])
+@login_required
+def delete_avatar():
+    """Remove custom profile picture and revert to assigned default avatar."""
+    return jsonify(remove_custom_profile_picture(g.current_user.id)), 200
+
+
+@bp.route('/api/profile/avatar', methods=['GET'])
+@bp.route('/api/profile/avatar/<int:target_user_id>', methods=['GET'])
+@login_required
+def get_avatar_image(target_user_id: int | None = None):
+    """Serve the authenticated user's uploaded custom profile picture."""
+    uid = g.current_user.id if target_user_id is None else target_user_id
+    image_bytes, mime_type = get_custom_profile_picture(g.current_user.id, uid)
+    resp = Response(image_bytes, mimetype=mime_type)
+    resp.headers['Cache-Control'] = 'private, no-store'
+    resp.headers['X-Content-Type-Options'] = 'nosniff'
+    return resp
 
 
 @bp.route('/api/profile/', methods=['PATCH'])

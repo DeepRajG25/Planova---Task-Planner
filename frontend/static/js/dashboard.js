@@ -70,12 +70,16 @@ function renderFocusList(tasks) {
         li.className = `dash-task-item${task.is_overdue ? ' is-overdue' : ''}`;
         const pClass = `priority-${task.priority.toLowerCase()}`;
         const dueText = task.deadline ? formatShortDate(task.deadline) : 'No deadline';
+        const repeatBadge = task.recurrence_rule
+            ? `<span class="badge badge-repeat">${escapeHtml(task.recurrence_label || task.recurrence_rule)}</span>`
+            : '';
         li.innerHTML = `
             <input type="checkbox" class="task-check" aria-label="Complete task">
             <div class="dash-task-info">
                 <div class="dash-task-top">
                     <span class="dash-task-title">${escapeHtml(task.title)}</span>
                     <span class="badge ${pClass}">${escapeHtml(task.priority_code)} · ${escapeHtml(task.priority)}</span>
+                    ${repeatBadge}
                     ${task.is_overdue ? '<span class="badge badge-overdue">Overdue</span>' : ''}
                 </div>
                 <div class="dash-task-meta">
@@ -109,11 +113,15 @@ function renderUpcomingList(tasks) {
         li.className = `dash-task-item${task.approaching ? ' is-approaching' : ''}`;
         const pClass = `priority-${task.priority.toLowerCase()}`;
         const badgeLabel = task.is_overdue ? 'Overdue' : (task.approaching ? 'Due Soon' : '');
+        const repeatBadge = task.recurrence_rule
+            ? `<span class="badge badge-repeat">${escapeHtml(task.recurrence_label || task.recurrence_rule)}</span>`
+            : '';
         li.innerHTML = `
             <div class="dash-task-info">
                 <div class="dash-task-top">
                     <span class="dash-task-title">${escapeHtml(task.title)}</span>
                     <span class="badge ${pClass}">${escapeHtml(task.priority_code)} · ${escapeHtml(task.priority)}</span>
+                    ${repeatBadge}
                     ${badgeLabel ? `<span class="badge badge-overdue">${badgeLabel}</span>` : ''}
                 </div>
                 <div class="dash-task-meta">

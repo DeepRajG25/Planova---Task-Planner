@@ -1,4 +1,6 @@
 import os
+import threading
+import time
 import click
 from flask import Flask, request
 from flask_migrate import Migrate
@@ -45,11 +47,12 @@ def create_app(test_config: dict | None = None):
     from . import models  # noqa: F401
 
     # Register blueprints
-    from .routes import admin, auth, calendar, dashboard, feedback, notifications, profile, tasks
+    from .routes import admin, auth, calendar, connections, dashboard, feedback, notifications, profile, tasks
     app.register_blueprint(dashboard.bp)
     app.register_blueprint(tasks.bp, url_prefix='/api/tasks')
     app.register_blueprint(auth.bp, url_prefix='/api/auth')
     app.register_blueprint(calendar.bp)
+    app.register_blueprint(connections.bp)
     app.register_blueprint(notifications.bp, url_prefix='/api/notifications')
     app.register_blueprint(feedback.bp)
     app.register_blueprint(profile.bp)
@@ -91,4 +94,53 @@ def create_app(test_config: dict | None = None):
         db.session.commit()
         click.echo(f'User "{username}" promoted to admin.')
 
+    @app.cli.command('sync-notifications')
+    def sync_notifications_cmd():
+        """Run deadline and birthday notification synchronization across all users."""
+        from .services.notification_service import run_scheduled_notification_sync
+        summary = run_scheduled_notification_sync()
+        click.echo(
+            f"Synced {summary['users_synced']} users; created {summary['created_notifications']} notifications."
+        )
+
+    _maybe_start_notification_scheduler(app)
+
     return app
+
+
+_SCHEDULER_STARTED = False
+_SCHEDULER_LOCK = threading.Lock()
+
+
+def _maybe_start_notification_scheduler(app: Flask) -> None:
+    """Start a lightweight background daemon worker for periodic deadline notification sync."""
+    global _SCHEDULER_STARTED
+    if app.config.get('TESTING') or os.getenv('VERCEL'):
+        return
+    if os.getenv('PLANOVA_DISABLE_SCHEDULER', '').lower() in ('1', 'true', 'yes'):
+        return
+    # Avoid starting duplicate workers inside Werkzeug reloader parent process
+    if app.debug and os.getenv('WERKZEUG_RUN_MAIN') != 'true':
+        return
+
+    with _SCHEDULER_LOCK:
+        if _SCHEDULER_STARTED:
+            return
+        _SCHEDULER_STARTED = True
+
+    interval = max(30, int(os.getenv('NOTIFICATION_SYNC_INTERVAL_SECONDS', 300)))
+
+    def _worker():
+        from .services.notification_service import run_scheduled_notification_sync
+        # Initial brief delay so server startup completes cleanly before first pass
+        time.sleep(5)
+        while True:
+            try:
+                with app.app_context():
+                    run_scheduled_notification_sync()
+            except Exception as exc:  # noqa: BLE001
+                app.logger.warning('Background notification sync error: %s', exc)
+            time.sleep(interval)
+
+    thread = threading.Thread(target=_worker, name='planova-notif-scheduler', daemon=True)
+    thread.start()

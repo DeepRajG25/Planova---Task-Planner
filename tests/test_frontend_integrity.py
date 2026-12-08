@@ -73,9 +73,10 @@ class FrontendAndIntegrityTestCase(unittest.TestCase):
                 'dash-feedback-panel', 'dash-feedback-form',
             ],
             '/tasks': [
-                'new-task-form', 'new-category', 'new-custom-category', 'filter-tabs',
+                'new-task-form', 'new-category', 'new-custom-category', 'new-recurrence', 'filter-tabs',
                 'search-input', 'priority-filter', 'category-filter', 'from-date', 'to-date',
                 'clear-dates-btn', 'sort-select', 'task-list', 'edit-modal', 'edit-task-form',
+                'edit-recurrence',
             ],
             '/calendar': [
                 'cal-prev', 'cal-today', 'cal-next', 'cal-period-label', 'calendar-view',
@@ -85,6 +86,12 @@ class FrontendAndIntegrityTestCase(unittest.TestCase):
                 'bday-reminders-group', 'bday-notes', 'save-birthday-btn',
                 'birthday-view-modal', 'bday-view-title', 'bday-view-edit-btn', 'bday-view-delete-btn',
             ],
+            '/connections': [
+                'find-people-section', 'people-search-input', 'people-results-grid',
+                'connection-requests-section', 'incoming-requests-list', 'outgoing-requests-list',
+                'my-connections-section', 'connections-search-input', 'my-connections-grid',
+                'public-profile-modal', 'pub-profile-name',
+            ],
             '/feedback': [
                 'feedback-form', 'overall-rating-group', 'ease_of_use_rating-group',
                 'features_rating-group', 'performance_rating-group', 'liked-features-group',
@@ -92,11 +99,14 @@ class FrontendAndIntegrityTestCase(unittest.TestCase):
                 'feedback-anonymous', 'submit-feedback-btn',
             ],
             '/profile': [
-                'profile-avatar-card', 'profile-avatar-preview', 'avatar-picker-grid',
-                'profile-summary-avatar',
+                'profile-avatar-card', 'profile-avatar-preview', 'profile-card-user-name',
+                'custom-avatar-input', 'change-picture-btn', 'remove-custom-avatar-btn',
+                'custom-avatar-preview-actions', 'save-custom-avatar-btn', 'cancel-custom-avatar-btn',
+                'avatar-picker-grid', 'profile-summary-avatar',
                 'profile-display-name', 'profile-display-username', 'profile-display-email',
                 'profile-display-dob', 'profile-form', 'profile-full-name', 'profile-username',
-                'profile-email', 'profile-dob', 'save-profile-btn', 'delete-account-btn',
+                'profile-email', 'profile-dob', 'save-profile-btn', 'notification-preferences-section',
+                'notif-prefs-grid', 'delete-account-btn',
                 'delete-account-modal', 'delete-modal-title', 'delete-modal-message',
                 'delete-confirm-password', 'cancel-delete-modal-btn', 'confirm-delete-account-btn',
                 'account-deleted-modal', 'deleted-success-title', 'deleted-success-message',

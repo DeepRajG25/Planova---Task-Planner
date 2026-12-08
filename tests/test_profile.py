@@ -1,3 +1,4 @@
+import io
 import os
 import tempfile
 import unittest
@@ -274,6 +275,103 @@ class ProfileAndDeletionTestCase(unittest.TestCase):
         bad = self.client.patch('/api/profile/', json={'avatar': 'avatar-99'})
         self.assertEqual(bad.status_code, 400)
         self.assertEqual(self.client.get('/api/profile/').get_json()['avatar'], target_av)
+
+    def test_15_custom_profile_picture_upload_validation_replace_remove_and_isolation(self):
+        # Unauthenticated upload/read/delete blocked with 401
+        self.assertEqual(self.client.post('/api/profile/avatar').status_code, 401)
+        self.assertEqual(self.client.get('/api/profile/avatar').status_code, 401)
+        self.assertEqual(self.client.delete('/api/profile/avatar').status_code, 401)
+
+        user_a = self.register_and_login(username='alice_pic', email='alicepic@example.com', password='secret')
+        assigned_avatar = user_a['avatar']
+
+        valid_png = b'\x89PNG\r\n\x1a\n' + b'\x00' * 32
+        valid_jpg = b'\xff\xd8\xff\xe0' + b'\x00' * 32
+        valid_webp = b'RIFF' + b'\x20\x00\x00\x00' + b'WEBP' + b'VP8 ' + b'\x00' * 16
+
+        # Reject invalid formats, spoofed headers/signatures, path traversal, empty & >2MB files
+        bad_cases = [
+            (b'<svg xmlns="http://www.w3.org/2000/svg"></svg>', 'bad.svg'),
+            (b'<html>alert(1)</html>', 'evil.png'),
+            (valid_png, 'wrong_ext.jpg'),
+            (valid_png, '../../evil.png'),
+            (b'', 'empty.png'),
+            (valid_png[:8] + (b'\x00' * (2 * 1024 * 1024 + 10)), 'huge.png'),
+        ]
+        for content, filename in bad_cases:
+            resp = self.client.post(
+                '/api/profile/avatar',
+                data={'avatar_file': (io.BytesIO(content), filename)},
+                content_type='multipart/form-data',
+            )
+            self.assertEqual(resp.status_code, 400, f'Expected 400 for {filename}, got {resp.status_code}')
+
+        # Upload valid PNG -> unique safe filename, no server path leaked, image bytes served
+        up_png = self.client.post(
+            '/api/profile/avatar',
+            data={'avatar_file': (io.BytesIO(valid_png), 'portrait.png')},
+            content_type='multipart/form-data',
+        )
+        self.assertEqual(up_png.status_code, 200)
+        u_data = up_png.get_json()['user']
+        self.assertTrue(u_data['has_custom_avatar'])
+        self.assertTrue(u_data['custom_avatar_filename'].startswith(f"avatar_{user_a['id']}_"))
+        self.assertTrue(u_data['custom_avatar_filename'].endswith('.png'))
+        self.assertNotIn('portrait', u_data['custom_avatar_filename'])
+        self.assertEqual(u_data['avatar'], assigned_avatar)
+        self.assertIn(f"/api/profile/avatar/{user_a['id']}", u_data['avatar_url'])
+
+        img_resp = self.client.get(u_data['avatar_url'])
+        self.assertEqual(img_resp.status_code, 200)
+        self.assertEqual(img_resp.mimetype, 'image/png')
+        self.assertEqual(img_resp.data, valid_png)
+
+        # Dashboard and Profile pages render the custom avatar URL
+        self.assertIn(f"/api/profile/avatar/{user_a['id']}", self.client.get('/').data.decode('utf-8'))
+        self.assertIn('Remove Custom Picture', self.client.get('/profile').data.decode('utf-8'))
+
+        # Replace with valid JPG and then WEBP
+        up_jpg = self.client.post(
+            '/api/profile/avatar',
+            data={'avatar_file': (io.BytesIO(valid_jpg), 'photo.jpeg')},
+            content_type='multipart/form-data',
+        )
+        self.assertEqual(up_jpg.status_code, 200)
+        jpg_url = up_jpg.get_json()['user']['avatar_url']
+        self.assertEqual(self.client.get(jpg_url).mimetype, 'image/jpeg')
+
+        up_webp = self.client.post(
+            '/api/profile/avatar',
+            data={'avatar_file': (io.BytesIO(valid_webp), 'photo.webp')},
+            content_type='multipart/form-data',
+        )
+        self.assertEqual(up_webp.status_code, 200)
+        webp_url = up_webp.get_json()['user']['avatar_url']
+        self.assertEqual(self.client.get(webp_url).mimetype, 'image/webp')
+
+        # Logout / login persistence
+        self.client.get('/api/auth/logout')
+        self.client.post('/api/auth/login', json={'username': 'alice_pic', 'password': 'secret'})
+        persisted = self.client.get('/api/profile/').get_json()
+        self.assertTrue(persisted['has_custom_avatar'])
+        self.assertEqual(self.client.get(persisted['avatar_url']).data, valid_webp)
+
+        # User isolation: User B cannot access User A's custom image
+        self.client.get('/api/auth/logout')
+        self.register_and_login(username='bob_pic', email='bobpic@example.com', password='secret')
+        self.assertEqual(self.client.get(f"/api/profile/avatar/{user_a['id']}").status_code, 404)
+
+        # Switch back to User A and remove custom picture -> reverts cleanly to original assigned avatar
+        self.client.get('/api/auth/logout')
+        self.client.post('/api/auth/login', json={'username': 'alice_pic', 'password': 'secret'})
+        removed = self.client.delete('/api/profile/avatar')
+        self.assertEqual(removed.status_code, 200)
+        rem_user = removed.get_json()['user']
+        self.assertFalse(rem_user['has_custom_avatar'])
+        self.assertIsNone(rem_user['custom_avatar_filename'])
+        self.assertEqual(rem_user['avatar'], assigned_avatar)
+        self.assertEqual(rem_user['avatar_url'], f'/static/img/avatars/{assigned_avatar}.svg')
+        self.assertEqual(self.client.get(f"/api/profile/avatar/{user_a['id']}").status_code, 404)
 
 
 if __name__ == '__main__':

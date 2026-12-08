@@ -1,17 +1,27 @@
+import os
 import threading
 import time
+import uuid
 from datetime import date, datetime
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from werkzeug.security import check_password_hash
 from .. import db
 from ..errors import AppError
-from ..models import BirthdayReminder, CalendarEvent, Feedback, FocusSession, Goal, Note, Notification, Task, User
+from ..models import BirthdayReminder, CalendarEvent, Connection, ConnectionRequest, Feedback, FocusSession, Goal, Note, Notification, Task, User, utcnow_naive
 from ..validators import sanitize_text, validate_email
 from .auth_service import VALID_AVATARS
 
 _IDEMPOTENCY_LOCK = threading.Lock()
 _RECENT_REQUESTS: dict[tuple[int, str, str], float] = {}
 _IDEMPOTENCY_TTL_SECONDS = 120.0
+
+MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024  # 2 MB limit
+ALLOWED_IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp'}
+IMAGE_FORMAT_META = {
+    'jpg': ('jpg', 'image/jpeg'),
+    'png': ('png', 'image/png'),
+    'webp': ('webp', 'image/webp'),
+}
 
 
 def _claim_idempotency_key(user_id: int, scope: str, key: str | None) -> bool:
@@ -45,6 +55,7 @@ def clear_idempotency_cache() -> None:
 
 def profile_to_dict(user: User) -> dict:
     avatar_id = user.avatar if user.avatar in VALID_AVATARS else VALID_AVATARS[0]
+    has_custom = bool(user.custom_avatar_data)
     return {
         'id': user.id,
         'full_name': user.full_name or '',
@@ -52,12 +63,111 @@ def profile_to_dict(user: User) -> dict:
         'email': user.email,
         'date_of_birth': user.date_of_birth.isoformat() if user.date_of_birth else None,
         'avatar': avatar_id,
-        'avatar_url': f'/static/img/avatars/{avatar_id}.svg',
+        'avatar_url': user.avatar_url if has_custom else f'/static/img/avatars/{avatar_id}.svg',
+        'has_custom_avatar': has_custom,
+        'custom_avatar_filename': user.custom_avatar_filename if has_custom else None,
         'theme': user.theme if user.theme in ('dark', 'light') else 'dark',
         'timezone': user.timezone or 'UTC',
         'is_admin': bool(user.is_admin),
         'created_at': user.created_at.isoformat() if user.created_at else None,
     }
+
+
+def _detect_image_format(data: bytes) -> str | None:
+    """Verify binary image signature independently of filename/MIME headers."""
+    if len(data) >= 24 and data.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'png'
+    if len(data) >= 12 and data.startswith(b'\xff\xd8\xff'):
+        return 'jpg'
+    if len(data) >= 12 and data[:4] == b'RIFF' and data[8:12] == b'WEBP':
+        return 'webp'
+    return None
+
+
+def _validate_image_upload(user_id: int, file_storage) -> tuple[str, str, bytes]:
+    if file_storage is None:
+        raise AppError('Please select an image file to upload.', 400)
+
+    raw_name = (file_storage.filename or '').strip()
+    if not raw_name or '\x00' in raw_name or '/' in raw_name or '\\' in raw_name or '..' in raw_name:
+        raise AppError('Invalid image filename.', 400)
+
+    ext = os.path.splitext(raw_name)[1].lower()
+    if ext not in ALLOWED_IMAGE_EXTENSIONS:
+        raise AppError('Unsupported file format. Allowed formats: JPG, JPEG, PNG, and WEBP.', 400)
+
+    raw_bytes = file_storage.stream.read(MAX_PROFILE_IMAGE_BYTES + 1)
+    if not raw_bytes:
+        raise AppError('Uploaded image file is empty.', 400)
+    if len(raw_bytes) > MAX_PROFILE_IMAGE_BYTES:
+        raise AppError('Profile picture must be 2 MB or smaller.', 400)
+
+    detected_fmt = _detect_image_format(raw_bytes)
+    if not detected_fmt:
+        raise AppError('Invalid or corrupted image content. Please upload a valid JPG, JPEG, PNG, or WEBP image.', 400)
+
+    ext_fmt = 'jpg' if ext in ('.jpg', '.jpeg') else ext.lstrip('.')
+    if detected_fmt != ext_fmt:
+        raise AppError('File extension does not match image content.', 400)
+
+    canonical_ext, canonical_mime = IMAGE_FORMAT_META[detected_fmt]
+    safe_filename = f'avatar_{user_id}_{uuid.uuid4().hex}.{canonical_ext}'
+    return safe_filename, canonical_mime, raw_bytes
+
+
+def upload_custom_profile_picture(user_id: int, file_storage) -> dict:
+    user = db.session.get(User, user_id)
+    if not user:
+        raise AppError('User not found.', 404)
+
+    safe_filename, mime_type, image_bytes = _validate_image_upload(user_id, file_storage)
+    user.custom_avatar_filename = safe_filename
+    user.custom_avatar_mime = mime_type
+    user.custom_avatar_data = image_bytes
+    user.custom_avatar_updated_at = utcnow_naive()
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise AppError('Unable to save your profile picture. Please try again.', 500)
+
+    return {
+        'message': 'Custom profile picture uploaded successfully!',
+        'user': profile_to_dict(user),
+    }
+
+
+def remove_custom_profile_picture(user_id: int) -> dict:
+    user = db.session.get(User, user_id)
+    if not user:
+        raise AppError('User not found.', 404)
+
+    user.custom_avatar_filename = None
+    user.custom_avatar_mime = None
+    user.custom_avatar_data = None
+    user.custom_avatar_updated_at = None
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise AppError('Unable to remove your custom picture. Please try again.', 500)
+
+    return {
+        'message': 'Custom profile picture removed. Reverted to your assigned avatar.',
+        'user': profile_to_dict(user),
+    }
+
+
+def get_custom_profile_picture(requester_user_id: int, target_user_id: int) -> tuple[bytes, str]:
+    if requester_user_id != target_user_id:
+        low, high = min(requester_user_id, target_user_id), max(requester_user_id, target_user_id)
+        connected = Connection.query.filter_by(user_low_id=low, user_high_id=high).first()
+        if not connected:
+            raise AppError('Profile picture not found.', 404)
+    user = db.session.get(User, target_user_id)
+    if not user or not user.custom_avatar_data:
+        raise AppError('Custom profile picture not found.', 404)
+    return user.custom_avatar_data, (user.custom_avatar_mime or 'application/octet-stream')
 
 
 def _parse_dob(raw_dob) -> date | None:
@@ -139,8 +249,12 @@ def update_profile(user_id: int, data: dict) -> dict:
             new_avatar = sanitize_text(data.get('avatar'), max_length=32, allow_newlines=False)
             if new_avatar not in VALID_AVATARS:
                 raise AppError('Please choose a valid profile picture.', 400)
-            if new_avatar != user.avatar:
+            if new_avatar != user.avatar or user.custom_avatar_data is not None:
                 user.avatar = new_avatar
+                user.custom_avatar_filename = None
+                user.custom_avatar_mime = None
+                user.custom_avatar_data = None
+                user.custom_avatar_updated_at = None
                 changed_fields.append('avatar')
 
         if 'theme' in data:
@@ -218,6 +332,12 @@ def delete_account(user_id: int, data: dict) -> dict:
             synchronize_session=False,
         )
         CalendarEvent.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+        ConnectionRequest.query.filter(
+            (ConnectionRequest.sender_id == user.id) | (ConnectionRequest.recipient_id == user.id)
+        ).delete(synchronize_session=False)
+        Connection.query.filter(
+            (Connection.user_low_id == user.id) | (Connection.user_high_id == user.id)
+        ).delete(synchronize_session=False)
         BirthdayReminder.query.filter_by(user_id=user.id).delete(synchronize_session=False)
         Task.query.filter_by(user_id=user.id).delete(synchronize_session=False)
         Goal.query.filter_by(user_id=user.id).delete(synchronize_session=False)

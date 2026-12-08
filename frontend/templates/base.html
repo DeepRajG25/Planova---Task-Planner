@@ -35,6 +35,7 @@
                 <a href="/" class="{{ 'active' if request.path == '/' else '' }}">Dashboard</a>
                 <a href="/tasks" class="{{ 'active' if request.path.startswith('/tasks') else '' }}">Tasks</a>
                 <a href="/calendar" class="{{ 'active' if request.path.startswith('/calendar') else '' }}">Calendar</a>
+                <a href="/connections" class="{{ 'active' if request.path.startswith('/connections') else '' }}">Connections</a>
                 <a href="/profile" class="{{ 'active' if request.path.startswith('/profile') else '' }}">Profile</a>
                 {% if g.current_user and g.current_user.is_admin %}
                 <a href="/admin/feedback" class="{{ 'active' if request.path.startswith('/admin') else '' }}">Admin Analytics</a>
@@ -92,7 +93,13 @@
                         </div>
                         <div id="notif-loading" class="notif-state" style="display:none;">Loading notifications...</div>
                         <div id="notif-error" class="notif-state notif-error" style="display:none;">Unable to load notifications.</div>
-                        <div id="notif-empty" class="notif-state" style="display:none;">No notifications yet. You're all caught up.</div>
+                        <div id="notif-empty" class="notif-state notif-empty-box" style="display:none;">
+                            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+                                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                            </svg>
+                            <p>All caught up! No notifications right now.</p>
+                        </div>
                         <ul id="notif-list" class="notif-list"></ul>
                     </div>
                 </div>

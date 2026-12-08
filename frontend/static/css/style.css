@@ -198,6 +198,14 @@ a:hover { text-decoration: underline; }
 [data-theme="light"] .notif-mark-all-btn { color: #1d4ed8; }
 [data-theme="light"] .notif-item.is-unread { background: rgba(37, 99, 235, 0.06); }
 [data-theme="light"] .notif-read-btn { background: #dbeafe; color: #1e40af; }
+[data-theme="light"] .notif-cat-overdue { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
+[data-theme="light"] .notif-cat-deadline { background: #ffedd5; color: #9a3412; border-color: #fed7aa; }
+[data-theme="light"] .notif-cat-task { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+[data-theme="light"] .notif-cat-milestone { background: #ede9fe; color: #5b21b6; border-color: #ddd6fe; }
+[data-theme="light"] .notif-cat-connection { background: #ecfeff; color: #0e7490; border-color: #a5f3fc; }
+[data-theme="light"] .notif-cat-birthday { background: #fef9c3; color: #854d0e; border-color: #fde047; }
+[data-theme="light"] .conn-badge-connected { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+[data-theme="light"] .conn-badge-pending { background: #fef9c3; color: #854d0e; border-color: #fde047; }
 [data-theme="light"] .notif-error { color: #b91c1c; }
 [data-theme="light"] a { color: #1d4ed8; }
 [data-theme="light"] .brand-header h1 { color: #1e3a8a; }
@@ -208,6 +216,7 @@ a:hover { text-decoration: underline; }
 [data-theme="light"] .priority-medium { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; }
 [data-theme="light"] .priority-low { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
 [data-theme="light"] .badge-category { background: #eff6ff; color: #1e3a8a; border-color: #bfdbfe; }
+[data-theme="light"] .badge-repeat { background: #ecfeff; color: #0e7490; border-color: #a5f3fc; }
 [data-theme="light"] .badge-anon { background: #ede9fe; color: #5b21b6; border-color: #ddd6fe; }
 [data-theme="light"] .btn-birthday {
     background: #fef9c3;
@@ -372,6 +381,38 @@ a:hover { text-decoration: underline; }
     margin-top: 0.4rem;
     flex-shrink: 0;
     background: transparent;
+}
+.notif-item-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: var(--surface-2);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-strong);
+    margin-top: 0.1rem;
+}
+.notif-cat-overdue { background: rgba(220, 38, 38, 0.18); color: #fca5a5; border-color: rgba(239, 68, 68, 0.4); }
+.notif-cat-deadline { background: rgba(234, 88, 12, 0.18); color: #fdba74; border-color: rgba(249, 115, 22, 0.4); }
+.notif-cat-task { background: rgba(22, 163, 74, 0.18); color: #86efac; border-color: rgba(34, 197, 94, 0.4); }
+.notif-cat-milestone { background: rgba(139, 92, 246, 0.2); color: #c4b5fd; border-color: rgba(139, 92, 246, 0.45); }
+.notif-cat-connection { background: rgba(6, 182, 212, 0.16); color: #67e8f9; border-color: rgba(34, 211, 238, 0.4); }
+.notif-cat-birthday { background: rgba(234, 179, 8, 0.18); color: #fde047; border-color: rgba(234, 179, 8, 0.45); }
+.notif-empty-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 1.75rem 1rem;
+    color: var(--muted);
+}
+.notif-prefs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.65rem;
 }
 .notif-item.is-unread .notif-item-indicator {
     background: var(--primary);
@@ -725,6 +766,14 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .priority-medium { background: rgba(37, 99, 235, 0.22); color: #93c5fd; border-color: rgba(59, 130, 246, 0.45); }
 .priority-low { background: rgba(22, 163, 74, 0.2); color: #86efac; border-color: rgba(34, 197, 94, 0.45); }
 .badge-category { background: rgba(59, 130, 246, 0.14); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.35); }
+.badge-repeat {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    background: rgba(6, 182, 212, 0.15);
+    color: #67e8f9;
+    border: 1px solid rgba(34, 211, 238, 0.4);
+}
 .badge-overdue { background: #dc2626; color: #fff; border-color: transparent; }
 .badge-anon { background: rgba(139, 92, 246, 0.2); color: #c4b5fd; border-color: rgba(139, 92, 246, 0.45); }
 .empty-state { text-align: center; color: var(--muted); padding: 1.25rem 0.5rem; font-size: 0.92rem; }
@@ -1272,6 +1321,33 @@ body.login-page {
     display: flex;
     align-items: center;
     gap: 1.15rem;
+    flex-wrap: wrap;
+}
+.avatar-preview-body {
+    flex: 1;
+    min-width: 220px;
+}
+.avatar-upload-actions {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    margin-top: 0.7rem;
+}
+.avatar-preview-confirm {
+    margin-top: 0.65rem;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    background: var(--surface-2);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+.avatar-confirm-btns {
+    display: flex;
+    gap: 0.5rem;
 }
 .avatar-preview-frame {
     width: 78px;
@@ -1290,6 +1366,7 @@ body.login-page {
     width: 100%;
     height: 100%;
     border-radius: 50%;
+    object-fit: cover;
     display: block;
 }
 .avatar-grid {
@@ -1333,6 +1410,7 @@ body.login-page {
     width: 42px;
     height: 42px;
     border-radius: 50%;
+    object-fit: cover;
     flex-shrink: 0;
 }
 .welcome-row {
@@ -1351,6 +1429,7 @@ body.login-page {
     width: 48px;
     height: 48px;
     border-radius: 50%;
+    object-fit: cover;
     display: block;
 }
 .profile-summary-grid {
@@ -1452,6 +1531,108 @@ body.login-page {
     .dash-feedback-ratings-grid { grid-template-columns: 1fr; }
 }
 
+/* ---- People & Connections ---- */
+.conn-requests-two-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+}
+.conn-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+    gap: 0.9rem;
+}
+.conn-req-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+}
+.conn-filter-input {
+    max-width: 260px;
+}
+.person-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    justify-content: space-between;
+}
+.person-card-head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+.person-avatar {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid var(--border-strong);
+    flex-shrink: 0;
+}
+.person-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 0.12rem;
+}
+.person-name-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+.person-name {
+    font-size: 0.96rem;
+    color: var(--text);
+}
+.person-username {
+    font-size: 0.82rem;
+    color: var(--muted);
+}
+.person-sub {
+    font-size: 0.76rem;
+    color: var(--muted);
+}
+.person-card-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+.conn-badge-connected {
+    background: rgba(22, 163, 74, 0.2);
+    color: #86efac;
+    border-color: rgba(34, 197, 94, 0.45);
+}
+.conn-badge-pending {
+    background: rgba(234, 179, 8, 0.18);
+    color: #fde047;
+    border-color: rgba(234, 179, 8, 0.45);
+}
+.pub-profile-body {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+.pub-profile-avatar {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid var(--primary);
+    flex-shrink: 0;
+}
+.pub-profile-badges {
+    margin-top: 0.4rem;
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+
 /* ---- Footer ---- */
 .site-footer {
     text-align: center;
@@ -1498,6 +1679,7 @@ body.login-page {
 @media (max-width: 900px) {
     .dashboard-grid { grid-template-columns: 1fr; }
     .calendar-layout { grid-template-columns: 1fr; }
+    .conn-requests-two-col { grid-template-columns: 1fr; }
     .feedback-two-col { grid-template-columns: 1fr; }
     .feedback-bottom-grid { grid-template-columns: 1fr; }
     .profile-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

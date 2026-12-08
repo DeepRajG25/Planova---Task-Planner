@@ -6,7 +6,7 @@
     <div class="welcome-row">
         {% if g.current_user %}
         <a href="/profile" class="welcome-avatar-link" title="Change profile picture">
-            <img src="{{ url_for('static', filename='img/avatars/' ~ (g.current_user.avatar or 'avatar-01') ~ '.svg') }}" alt="Your avatar" class="welcome-avatar">
+            <img src="{{ g.current_user.avatar_url }}" alt="Your avatar" class="welcome-avatar">
         </a>
         {% endif %}
         <div>

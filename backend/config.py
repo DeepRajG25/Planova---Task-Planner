@@ -57,5 +57,5 @@ class Config:
         if origin.strip()
     ]
 
-    # Request payload safety cap (1 MB)
-    MAX_CONTENT_LENGTH = int(os.getenv('MAX_CONTENT_LENGTH', 1024 * 1024))
+    # Request payload safety cap (5 MB to allow validated 2 MB profile image uploads)
+    MAX_CONTENT_LENGTH = int(os.getenv('MAX_CONTENT_LENGTH', 5 * 1024 * 1024))

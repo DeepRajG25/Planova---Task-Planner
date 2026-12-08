@@ -50,6 +50,15 @@
             <label for="new-deadline-time">Deadline Time (optional)</label>
             <input id="new-deadline-time" type="time" name="deadline_time">
         </div>
+        <div class="field">
+            <label for="new-recurrence">Repeat</label>
+            <select id="new-recurrence" name="recurrence_rule">
+                <option value="" selected>Does not repeat</option>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+            </select>
+        </div>
         <div class="field field-wide">
             <label for="new-description">Description (optional)</label>
             <input id="new-description" type="text" name="description" placeholder="Add notes or context...">
@@ -64,6 +73,9 @@
     <div class="filter-tabs" id="filter-tabs">
         <button type="button" class="tab-btn active" data-filter="all">All Tasks</button>
         <button type="button" class="tab-btn" data-filter="today">Today</button>
+        <button type="button" class="tab-btn" data-filter="tomorrow">Tomorrow</button>
+        <button type="button" class="tab-btn" data-filter="this_week">This Week</button>
+        <button type="button" class="tab-btn" data-filter="this_month">This Month</button>
         <button type="button" class="tab-btn" data-filter="upcoming">Upcoming</button>
         <button type="button" class="tab-btn" data-filter="overdue">Overdue</button>
         <button type="button" class="tab-btn" data-filter="high_priority">High Priority</button>
@@ -159,8 +171,21 @@
                 </div>
             </div>
 
-            <label for="edit-deadline-time">Deadline Time (optional)</label>
-            <input id="edit-deadline-time" type="time" name="deadline_time">
+            <div class="modal-row">
+                <div>
+                    <label for="edit-deadline-time">Deadline Time (optional)</label>
+                    <input id="edit-deadline-time" type="time" name="deadline_time">
+                </div>
+                <div>
+                    <label for="edit-recurrence">Repeat</label>
+                    <select id="edit-recurrence" name="recurrence_rule">
+                        <option value="">Does not repeat</option>
+                        <option value="daily">Daily</option>
+                        <option value="weekly">Weekly</option>
+                        <option value="monthly">Monthly</option>
+                    </select>
+                </div>
+            </div>
 
             <div class="modal-actions">
                 <button type="button" id="cancel-edit-btn" class="btn-secondary">Cancel</button>

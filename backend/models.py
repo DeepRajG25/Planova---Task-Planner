@@ -23,11 +23,16 @@ class User(db.Model):
     email = db.Column(db.String(120), unique=True, nullable=False)
     date_of_birth = db.Column(db.Date, nullable=True)
     avatar = db.Column(db.String(32), nullable=False, default='avatar-01', server_default='avatar-01')
+    custom_avatar_filename = db.Column(db.String(120), nullable=True)
+    custom_avatar_mime = db.Column(db.String(50), nullable=True)
+    custom_avatar_data = db.Column(db.LargeBinary, nullable=True)
+    custom_avatar_updated_at = db.Column(db.DateTime, nullable=True)
     password_hash = db.Column(db.String(255), nullable=False)
     is_admin = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())
     # optional profile fields
     theme = db.Column(db.String(20), default='dark')  # dark / light
     timezone = db.Column(db.String(50), default='UTC')
+    notification_prefs = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.DateTime, default=utcnow_naive)
 
     # Relationships
@@ -39,6 +44,15 @@ class User(db.Model):
     focus_sessions = db.relationship('FocusSession', backref='owner', lazy='dynamic')
     feedback_entries = db.relationship('Feedback', backref='owner', lazy='dynamic')
     birthdays = db.relationship('BirthdayReminder', backref='owner', lazy='dynamic')
+
+    @property
+    def avatar_url(self) -> str:
+        """Return active custom avatar endpoint when set, otherwise static assigned SVG avatar URL."""
+        if self.custom_avatar_data:
+            ver = int(self.custom_avatar_updated_at.timestamp()) if self.custom_avatar_updated_at else 1
+            return f'/api/profile/avatar/{self.id}?v={ver}'
+        avatar_id = self.avatar or 'avatar-01'
+        return f'/static/img/avatars/{avatar_id}.svg'
 
     def __repr__(self):
         return f'<User {self.username}>'
@@ -66,8 +80,11 @@ class Task(db.Model):
     # urgency / importance for Eisenhower matrix (bool or small int)
     urgency = db.Column(db.Boolean, default=False)
     importance = db.Column(db.Boolean, default=False)
-    # recurrence rule – simple text (e.g., "daily", "weekly", "monthly" or RRULE)
+    # recurrence rule – normalized ("daily", "weekly", "monthly") or None
     recurrence_rule = db.Column(db.String(100), nullable=True)
+    recurrence_series_id = db.Column(db.String(36), nullable=True, index=True)
+    recurrence_anchor_date = db.Column(db.Date, nullable=True)
+    recurrence_spawned = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     # link to a goal (optional)
     goal_id = db.Column(db.Integer, db.ForeignKey('goals.id'), nullable=True)
     # link to a calendar event (optional, created automatically)
@@ -240,3 +257,51 @@ class Note(db.Model):
 
     def __repr__(self):
         return f'<Note {self.title}>'
+
+
+# ---------------------------------------------------------------------------
+# Social Connection models – lightweight friend/connection requests & links
+# ---------------------------------------------------------------------------
+class ConnectionRequest(db.Model):
+    __tablename__ = 'connection_requests'
+    __table_args__ = (
+        db.Index('ix_conn_req_recipient_status', 'recipient_id', 'status'),
+        db.Index('ix_conn_req_sender_status', 'sender_id', 'status'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    sender_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    recipient_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    # Pending, Accepted, Declined, Cancelled
+    status = db.Column(db.String(20), nullable=False, default='Pending')
+    created_at = db.Column(db.DateTime, default=utcnow_naive, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utcnow_naive, onupdate=utcnow_naive, nullable=False)
+    responded_at = db.Column(db.DateTime, nullable=True)
+
+    sender = db.relationship('User', foreign_keys=[sender_id], lazy='joined')
+    recipient = db.relationship('User', foreign_keys=[recipient_id], lazy='joined')
+
+    def __repr__(self):
+        return f'<ConnectionRequest {self.sender_id}->{self.recipient_id} ({self.status})>'
+
+
+class Connection(db.Model):
+    __tablename__ = 'connections'
+    __table_args__ = (
+        db.UniqueConstraint('user_low_id', 'user_high_id', name='uq_connections_user_pair'),
+        db.CheckConstraint('user_low_id < user_high_id', name='ck_connections_ordered_pair'),
+        db.Index('ix_connections_user_low', 'user_low_id'),
+        db.Index('ix_connections_user_high', 'user_high_id'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_low_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    user_high_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    initiated_by_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    connected_at = db.Column(db.DateTime, default=utcnow_naive, nullable=False)
+
+    user_low = db.relationship('User', foreign_keys=[user_low_id], lazy='joined')
+    user_high = db.relationship('User', foreign_keys=[user_high_id], lazy='joined')
+
+    def __repr__(self):
+        return f'<Connection {self.user_low_id}<->{self.user_high_id}>'
