@@ -7,9 +7,10 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from werkzeug.security import check_password_hash
 from .. import db
 from ..errors import AppError
-from ..models import BirthdayReminder, CalendarEvent, Connection, ConnectionRequest, Feedback, FocusSession, Goal, Note, Notification, Task, User, utcnow_naive
+from ..models import BirthdayReminder, CalendarEvent, Connection, ConnectionRequest, Feedback, FocusSession, Goal, Note, Notification, ProfilePhoto, Task, User, utcnow_naive
 from ..validators import sanitize_text, validate_email
 from .auth_service import VALID_AVATARS
+from .photo_service import normalize_photo
 
 _IDEMPOTENCY_LOCK = threading.Lock()
 _RECENT_REQUESTS: dict[tuple[int, str, str], float] = {}
@@ -54,8 +55,8 @@ def clear_idempotency_cache() -> None:
 
 
 def profile_to_dict(user: User) -> dict:
-    avatar_id = user.avatar if user.avatar in VALID_AVATARS else VALID_AVATARS[0]
-    has_custom = bool(user.custom_avatar_data)
+    avatar_id = user.avatar if user.avatar in (*VALID_AVATARS, 'custom') else VALID_AVATARS[0]
+    has_custom = bool(user.custom_avatar_data) or avatar_id == 'custom'
     return {
         'id': user.id,
         'full_name': user.full_name or '',
@@ -121,6 +122,9 @@ def upload_custom_profile_picture(user_id: int, file_storage) -> dict:
         raise AppError('User not found.', 404)
 
     safe_filename, mime_type, image_bytes = _validate_image_upload(user_id, file_storage)
+    if user.avatar == 'custom':
+        ProfilePhoto.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+        user.avatar = VALID_AVATARS[0]
     user.custom_avatar_filename = safe_filename
     user.custom_avatar_mime = mime_type
     user.custom_avatar_data = image_bytes
@@ -142,6 +146,9 @@ def remove_custom_profile_picture(user_id: int) -> dict:
     if not user:
         raise AppError('User not found.', 404)
 
+    if user.avatar == 'custom':
+        ProfilePhoto.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+        user.avatar = VALID_AVATARS[0]
     user.custom_avatar_filename = None
     user.custom_avatar_mime = None
     user.custom_avatar_data = None
@@ -165,6 +172,10 @@ def get_custom_profile_picture(requester_user_id: int, target_user_id: int) -> t
         if not connected:
             raise AppError('Profile picture not found.', 404)
     user = db.session.get(User, target_user_id)
+    if user and user.avatar == 'custom':
+        photo = db.session.get(ProfilePhoto, target_user_id)
+        if photo:
+            return photo.data, 'image/png'
     if not user or not user.custom_avatar_data:
         raise AppError('Custom profile picture not found.', 404)
     return user.custom_avatar_data, (user.custom_avatar_mime or 'application/octet-stream')
@@ -190,6 +201,29 @@ def get_profile(user_id: int) -> dict:
     if not user:
         raise AppError('User not found.', 404)
     return profile_to_dict(user)
+
+
+def save_profile_photo(user_id: int, raw: bytes) -> dict:
+    data = normalize_photo(raw)
+    user = db.session.get(User, user_id)
+    if user is None:
+        raise AppError('User not found.', 404)
+    try:
+        photo = db.session.get(ProfilePhoto, user_id)
+        if photo is None:
+            db.session.add(ProfilePhoto(user_id=user_id, data=data))
+        else:
+            photo.data = data
+        user.avatar = 'custom'
+        user.custom_avatar_filename = None
+        user.custom_avatar_mime = None
+        user.custom_avatar_data = None
+        user.custom_avatar_updated_at = None
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise AppError('Unable to save your profile picture. Please try again.', 500)
+    return {'message': 'Profile picture updated successfully!', 'user': profile_to_dict(user)}
 
 
 def update_profile(user_id: int, data: dict) -> dict:
@@ -250,6 +284,8 @@ def update_profile(user_id: int, data: dict) -> dict:
             if new_avatar not in VALID_AVATARS:
                 raise AppError('Please choose a valid profile picture.', 400)
             if new_avatar != user.avatar or user.custom_avatar_data is not None:
+                if user.avatar == 'custom':
+                    ProfilePhoto.query.filter_by(user_id=user.id).delete(synchronize_session=False)
                 user.avatar = new_avatar
                 user.custom_avatar_filename = None
                 user.custom_avatar_mime = None
@@ -344,6 +380,7 @@ def delete_account(user_id: int, data: dict) -> dict:
         Notification.query.filter_by(user_id=user.id).delete(synchronize_session=False)
         FocusSession.query.filter_by(user_id=user.id).delete(synchronize_session=False)
         Note.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+        ProfilePhoto.query.filter_by(user_id=user.id).delete(synchronize_session=False)
         db.session.delete(user)
         db.session.commit()
     except SQLAlchemyError:

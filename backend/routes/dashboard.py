@@ -1,4 +1,4 @@
-from flask import Blueprint, g, jsonify, render_template
+from flask import Blueprint, g, jsonify, render_template, request
 from ..routes.auth import login_required
 from ..services.feedback_service import get_feedback_options
 from ..services.task_service import get_dashboard_summary
@@ -17,7 +17,11 @@ def index():
 @login_required
 def summary():
     """Return dynamic dashboard statistics, priority breakdown, upcoming deadlines, Today's Focus, and weekly trend."""
-    return jsonify(get_dashboard_summary(g.current_user.id))
+    return jsonify(get_dashboard_summary(
+        g.current_user.id, request.args.get('range', '7'),
+        request.args.get('start'), request.args.get('end'),
+        demo=request.args.get('demo') == '1',
+    ))
 
 
 @bp.route('/tasks')

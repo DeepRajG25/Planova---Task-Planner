@@ -1,4 +1,5 @@
 import random
+from sqlalchemy import func, or_
 from werkzeug.security import check_password_hash, generate_password_hash
 from .. import db
 from ..errors import AppError
@@ -41,11 +42,20 @@ def register_user(data: dict) -> User:
 
 def authenticate_user(username: str, password: str) -> User:
     """Verify user credentials and return the User or raise AppError(401)."""
-    cleaned_username = sanitize_text(username, max_length=80, allow_newlines=False)
-    if not (cleaned_username and password):
-        raise AppError('username and password required', 400)
+    identifier = sanitize_text(username, max_length=120, allow_newlines=False)
+    if not (identifier and isinstance(password, str) and password):
+        raise AppError('username or email and password required', 400)
 
-    user = User.query.filter_by(username=cleaned_username).first()
+    # Preserve exact username matches for accounts with case-sensitive names.
+    user = User.query.filter_by(username=identifier).first()
+    if user is None:
+        normalized = identifier.lower()
+        matches = User.query.filter(or_(
+            func.lower(User.username) == normalized,
+            func.lower(User.email) == normalized,
+        )).limit(2).all()
+        if len(matches) == 1:
+            user = matches[0]
     if not user or not check_password_hash(user.password_hash, password):
         raise AppError('Invalid credentials', 401)
     return user

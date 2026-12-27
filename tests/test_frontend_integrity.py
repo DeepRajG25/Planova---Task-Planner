@@ -59,6 +59,40 @@ class FrontendAndIntegrityTestCase(unittest.TestCase):
         parser.feed(html_bytes.decode('utf-8'))
         return parser.ids
 
+    def test_dashboard_navigation_labels_and_mobile_menu(self):
+        self.login_as(is_admin=True)
+        response = self.client.get('/')
+        self.assertEqual(response.status_code, 200)
+        html = response.get_data(as_text=True)
+        self.assertNotIn('id="menu-toggle-btn"', html)
+        self.assertIn('/static/css/navigation.css', html)
+        self.assertIn('id="mobile-more-btn"', html)
+        self.assertIn('aria-controls="mobile-drawer-nav"', html)
+        self.assertIn('id="mobile-drawer-nav" hidden', html)
+        for label in ('Dashboard', 'Tasks', 'Calendar', 'Feedback', 'Profile', 'Deadlines', 'Admin', 'Logout'):
+            self.assertIn(f'class="rail-label">{label}</span>', html)
+
+    def test_hover_labels_share_dashboard_styles_on_every_page(self):
+        self.login_as(is_admin=True)
+        css = self.client.get('/static/css/navigation.css')
+        self.assertEqual(css.status_code, 200)
+        stylesheet = css.get_data(as_text=True)
+        self.assertIn('.rail-item:hover .rail-label', stylesheet)
+        self.assertIn('.rail-item:focus-visible .rail-label', stylesheet)
+        self.assertIn('.rail-item[aria-current="page"] .rail-label', stylesheet)
+        css.close()
+        for path in ('/', '/tasks', '/calendar', '/feedback', '/profile', '/admin/feedback'):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                html = response.get_data(as_text=True)
+                self.assertIn('/static/css/navigation.css', html)
+                self.assertNotIn('id="menu-toggle"', html)
+                self.assertNotIn('id="menu-toggle-btn"', html)
+                self.assertNotIn('aria-label="Open Calendar"', html)
+                for label in ('Dashboard', 'Tasks', 'Calendar', 'Connections', 'Feedback', 'Profile', 'Logout'):
+                    self.assertIn(f'class="rail-label">{label}</span>', html)
+
     def test_all_pages_render_with_unique_ids_and_required_elements(self):
         self.login_as(is_admin=True)
 
@@ -99,9 +133,9 @@ class FrontendAndIntegrityTestCase(unittest.TestCase):
                 'feedback-anonymous', 'submit-feedback-btn',
             ],
             '/profile': [
-                'profile-avatar-card', 'profile-avatar-preview', 'profile-card-user-name',
-                'custom-avatar-input', 'change-picture-btn', 'remove-custom-avatar-btn',
-                'custom-avatar-preview-actions', 'save-custom-avatar-btn', 'cancel-custom-avatar-btn',
+                'profile-avatar-card', 'profile-avatar-preview', 'profile-photo-form',
+                'profile-photo-file', 'choose-photo-btn', 'remove-custom-avatar-btn',
+                'profile-photo-status', 'save-photo-btn', 'cancel-photo-btn',
                 'avatar-picker-grid', 'profile-summary-avatar',
                 'profile-display-name', 'profile-display-username', 'profile-display-email',
                 'profile-display-dob', 'profile-form', 'profile-full-name', 'profile-username',

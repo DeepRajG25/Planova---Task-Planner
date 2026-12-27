@@ -1,65 +1,197 @@
 // static/js/dashboard.js
 /**
- * Dashboard client script:
- * - Populates task stats (including Critical & High priority counts)
- * - Renders Priority Overview bars, Today's Focus, Upcoming Deadlines, and Weekly Chart
+ * Dashboard client script (Light Mode Neumorphic UI):
+ * - Populates KPI stats, Critical & High priority summaries
+ * - Renders date-filtered productivity with a numerical scale and period comparison
+ * - Renders Priority Overview bars, Today's Focus, Upcoming Deadlines with pagination
  * - Supports quick completion & click-to-edit task modal directly from Dashboard
  */
 
 const PRIORITY_META = [
-    { key: 'Critical', code: 'P1', colorClass: 'bar-critical', badgeClass: 'priority-critical' },
-    { key: 'High', code: 'P2', colorClass: 'bar-high', badgeClass: 'priority-high' },
-    { key: 'Medium', code: 'P3', colorClass: 'bar-medium', badgeClass: 'priority-medium' },
-    { key: 'Low', code: 'P4', colorClass: 'bar-low', badgeClass: 'priority-low' },
+    { key: 'Critical', code: 'P1', barColor: '#BA1830', pillClass: 'bg-error/10 text-error' },
+    { key: 'High', code: 'P2', barColor: '#AC58E9', pillClass: 'bg-vibe-purple/15 text-accent-text' },
+    { key: 'Medium', code: 'P3', barColor: '#50606E', pillClass: 'bg-surface-dim text-on-surface-variant' },
+    { key: 'Low', code: 'P4', barColor: '#047F52', pillClass: 'bg-success/10 text-success' },
 ];
 
-let chartInstance = null;
-let lastWeeklyPayload = null;
+const PAGE_SIZE = 2;
+let dashState = {
+    focusTasks: [],
+    upcomingTasks: [],
+    page: 1,
+    totalPages: 2,
+};
+let productivityRange = { range: '7' };
+let productivityDemo = false;
+let summaryRequestId = 0;
 
 document.addEventListener('DOMContentLoaded', () => {
     bindDashboardModal();
     bindDashboardFeedback();
+    bindPagination();
+    bindProductivityFilters();
     fetchSummary();
     setInterval(fetchSummary, 30_000);
-    window.addEventListener('planova:themechange', () => {
-        if (lastWeeklyPayload) renderWeeklySection(lastWeeklyPayload);
-    });
 });
 
+function bindProductivityFilters() {
+    const select = document.getElementById('range-filter-btn');
+    const form = document.getElementById('productivity-custom-form');
+    const start = document.getElementById('productivity-start');
+    const end = document.getElementById('productivity-end');
+    const demoToggle = document.getElementById('productivity-demo-toggle');
+    demoToggle?.addEventListener('click', () => {
+        productivityDemo = !productivityDemo;
+        demoToggle.setAttribute('aria-pressed', String(productivityDemo));
+        demoToggle.textContent = productivityDemo ? 'Show real data' : 'Show demo data';
+        document.getElementById('productivity-demo-label').hidden = !productivityDemo;
+        loadProductivityRange();
+    });
+    if (!select || !form || !start || !end) return;
+    const today = new Date();
+    const localDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    start.max = end.max = localDate;
+    select.addEventListener('change', () => {
+        const custom = select.value === 'custom';
+        form.hidden = !custom;
+        form.style.display = custom ? 'flex' : 'none';
+        if (!custom) {
+            productivityRange = { range: select.value };
+            loadProductivityRange();
+        }
+    });
+    form.addEventListener('submit', e => {
+        e.preventDefault();
+        const days = (Date.parse(end.value) - Date.parse(start.value)) / 86400000 + 1;
+        if (days < 1 || days > 90) {
+            end.setCustomValidity('Choose a date range of 1 to 90 days.');
+            end.reportValidity();
+            return;
+        }
+        productivityRange = { range: 'custom', start: start.value, end: end.value };
+        loadProductivityRange();
+    });
+    [start, end].forEach(input => input.addEventListener('input', () => end.setCustomValidity('')));
+}
+
+function loadProductivityRange() {
+    document.getElementById('weekly-pill-bars').replaceChildren();
+    setText('weekly-total-label', '—');
+    setText('productivity-comparison', '');
+    setText('weekly-empty-msg', 'Loading productivity data…');
+    fetchSummary();
+}
+
 function bindDashboardModal() {
-    document.getElementById('close-dash-modal').addEventListener('click', closeDashModal);
-    document.getElementById('cancel-dash-modal').addEventListener('click', closeDashModal);
-    document.getElementById('dash-task-form').addEventListener('submit', saveDashTask);
+    const closeBtn = document.getElementById('close-dash-modal');
+    const cancelBtn = document.getElementById('cancel-dash-modal');
+    const form = document.getElementById('dash-task-form');
+    if (closeBtn) closeBtn.addEventListener('click', closeDashModal);
+    if (cancelBtn) cancelBtn.addEventListener('click', closeDashModal);
+    if (form) form.addEventListener('submit', saveDashTask);
+}
+
+function bindPagination() {
+    const prevBtn = document.getElementById('focus-prev-btn');
+    const nextBtn = document.getElementById('focus-next-btn');
+    if (prevBtn) {
+        prevBtn.addEventListener('click', () => {
+            if (dashState.page > 1) {
+                dashState.page -= 1;
+                renderPagedBottomLists();
+            }
+        });
+    }
+    if (nextBtn) {
+        nextBtn.addEventListener('click', () => {
+            if (dashState.page < dashState.totalPages) {
+                dashState.page += 1;
+                renderPagedBottomLists();
+            }
+        });
+    }
 }
 
 async function fetchSummary() {
+    const requestId = ++summaryRequestId;
     try {
-        const resp = await fetch('/summary');
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const resp = await fetch(`/summary?${new URLSearchParams({ ...productivityRange, demo: productivityDemo ? '1' : '0' })}`);
         const data = await resp.json();
+        if (requestId !== summaryRequestId) return;
+        if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
 
-        document.querySelector('#total-tasks .value').textContent = data.total_tasks;
-        document.querySelector('#completed-tasks .value').textContent = data.completed_tasks;
-        document.querySelector('#pending-tasks .value').textContent = data.pending_tasks;
-        document.querySelector('#overdue-tasks .value').textContent = data.overdue_tasks;
-        document.querySelector('#critical-tasks .value').textContent = data.critical_tasks;
-        document.querySelector('#high-tasks .value').textContent = data.high_tasks;
+        const total = Number(data.total_tasks || 0);
+        const completed = Number(data.completed_tasks || 0);
+        const pending = Number(data.pending_tasks || 0);
+        const overdue = Number(data.overdue_tasks || 0);
+        const critical = Number(data.critical_tasks || 0);
+        const high = Number(data.high_tasks || 0);
 
-        renderFocusList(data.todays_focus || []);
-        renderUpcomingList(data.upcoming_deadlines || []);
-        renderPriorityOverview(data.priority_distribution || {}, data.total_tasks);
-        renderWeeklySection(data.weekly || { labels: [], data: [], total_completed_last_7_days: 0 });
+        document.querySelector('#total-tasks .value').textContent = total;
+        document.querySelector('#completed-tasks .value').textContent = completed;
+        document.querySelector('#pending-tasks .value').textContent = pending;
+        document.querySelector('#overdue-tasks .value').textContent = overdue;
+        document.querySelector('#critical-tasks .value').textContent = critical;
+        document.querySelector('#high-tasks .value').textContent = high;
+
+        const rate = total > 0 ? Math.round((completed / total) * 100) : 0;
+        setText('total-tasks-sub', total > 0 ? `${total} tracked` : 'Ready to plan');
+        setText('completed-tasks-sub', `${rate}% rate`);
+        setText('pending-tasks-sub', `${pending} active`);
+        setText('overdue-tasks-sub', `${overdue} overdue`);
+        setText('critical-tasks-sub', `${critical} urgent`);
+        setText('high-tasks-sub', `${high} queued`);
+
+        dashState.focusTasks = Array.isArray(data.todays_focus) ? data.todays_focus : [];
+        dashState.upcomingTasks = Array.isArray(data.upcoming_deadlines) ? data.upcoming_deadlines : [];
+
+        const maxItems = Math.max(dashState.focusTasks.length, dashState.upcomingTasks.length);
+        dashState.totalPages = Math.max(2, Math.ceil(maxItems / PAGE_SIZE));
+        if (dashState.page > dashState.totalPages) dashState.page = 1;
+
+        renderPagedBottomLists();
+        renderPriorityOverview(data.priority_distribution || {}, total);
+        renderWeeklySection(data.productivity);
     } catch (e) {
+        if (requestId !== summaryRequestId) return;
+        document.getElementById('weekly-pill-bars')?.replaceChildren();
+        setText('weekly-total-label', '—');
+        setText('productivity-comparison', '');
+        setText('weekly-empty-msg', `Unable to load productivity: ${e.message}`);
         console.error('Failed to load dashboard summary:', e);
     }
 }
 
-function renderFocusList(tasks) {
+function setText(id, text) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+}
+
+function renderPagedBottomLists() {
+    const indicator = document.getElementById('focus-page-indicator');
+    if (indicator) {
+        indicator.textContent = `${dashState.page} / ${dashState.totalPages}`;
+    }
+    const start = (dashState.page - 1) * PAGE_SIZE;
+    const end = start + PAGE_SIZE;
+
+    const focusSlice = dashState.focusTasks.slice(start, end);
+    const upcomingSlice = dashState.upcomingTasks.slice(start, end);
+
+    renderFocusList(focusSlice, dashState.focusTasks.length > 0 && focusSlice.length === 0);
+    renderUpcomingList(upcomingSlice, dashState.upcomingTasks.length > 0 && upcomingSlice.length === 0);
+}
+
+function renderFocusList(tasks, isEmptyPage) {
     const ul = document.getElementById('todays-focus-list');
     const empty = document.getElementById('todays-focus-empty');
+    if (!ul || !empty) return;
     ul.innerHTML = '';
 
     if (!tasks.length) {
+        empty.textContent = isEmptyPage
+            ? 'No more focus tasks on this page.'
+            : 'No active tasks to focus on right now. Create a task to get started.';
         empty.style.display = 'block';
         return;
     }
@@ -67,26 +199,14 @@ function renderFocusList(tasks) {
 
     tasks.forEach(task => {
         const li = document.createElement('li');
-        li.className = `dash-task-item${task.is_overdue ? ' is-overdue' : ''}`;
-        const pClass = `priority-${task.priority.toLowerCase()}`;
-        const dueText = task.deadline ? formatShortDate(task.deadline) : 'No deadline';
-        const repeatBadge = task.recurrence_rule
-            ? `<span class="badge badge-repeat">${escapeHtml(task.recurrence_label || task.recurrence_rule)}</span>`
-            : '';
+        li.className = 'neu-sm bg-surface rounded-DEFAULT px-2.5 py-1.5 flex items-center gap-2 cursor-pointer hover:bg-surface-container-high transition-colors duration-state-change';
+        const meta = PRIORITY_META.find(p => p.key === task.priority) || PRIORITY_META[2];
+        const dueText = task.deadline ? formatShortDate(task.deadline).replace(/, \d{4}$/, '') : 'No date';
         li.innerHTML = `
-            <input type="checkbox" class="task-check" aria-label="Complete task">
-            <div class="dash-task-info">
-                <div class="dash-task-top">
-                    <span class="dash-task-title">${escapeHtml(task.title)}</span>
-                    <span class="badge ${pClass}">${escapeHtml(task.priority_code)} · ${escapeHtml(task.priority)}</span>
-                    ${repeatBadge}
-                    ${task.is_overdue ? '<span class="badge badge-overdue">Overdue</span>' : ''}
-                </div>
-                <div class="dash-task-meta">
-                    <span>${escapeHtml(task.category || 'Other')}</span>
-                    <span>Due: ${escapeHtml(dueText)}</span>
-                </div>
-            </div>
+            <input type="checkbox" class="task-check rounded border-outline-soft text-vibe-purple focus:ring-accent cursor-pointer shrink-0" aria-label="Complete task">
+            <span class="font-label text-[12px] text-on-surface truncate flex-1">${escapeHtml(task.title)}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${meta.pillClass}">${escapeHtml(task.priority_code || meta.code)}</span>
+            <span class="text-[10px] shrink-0 ${task.is_overdue ? 'text-error font-medium' : 'text-on-surface-variant'}">${escapeHtml(dueText)}</span>
         `;
         li.querySelector('.task-check').addEventListener('click', e => e.stopPropagation());
         li.querySelector('.task-check').addEventListener('change', async () => {
@@ -97,12 +217,16 @@ function renderFocusList(tasks) {
     });
 }
 
-function renderUpcomingList(tasks) {
+function renderUpcomingList(tasks, isEmptyPage) {
     const ul = document.getElementById('upcoming-deadlines-list');
     const empty = document.getElementById('upcoming-deadlines-empty');
+    if (!ul || !empty) return;
     ul.innerHTML = '';
 
     if (!tasks.length) {
+        empty.textContent = isEmptyPage
+            ? 'No more upcoming deadlines on this page.'
+            : 'No upcoming deadlines scheduled.';
         empty.style.display = 'block';
         return;
     }
@@ -110,25 +234,17 @@ function renderUpcomingList(tasks) {
 
     tasks.forEach(task => {
         const li = document.createElement('li');
-        li.className = `dash-task-item${task.approaching ? ' is-approaching' : ''}`;
-        const pClass = `priority-${task.priority.toLowerCase()}`;
-        const badgeLabel = task.is_overdue ? 'Overdue' : (task.approaching ? 'Due Soon' : '');
-        const repeatBadge = task.recurrence_rule
-            ? `<span class="badge badge-repeat">${escapeHtml(task.recurrence_label || task.recurrence_rule)}</span>`
-            : '';
+        li.className = 'neu-sm bg-surface rounded-DEFAULT px-2.5 py-1.5 flex items-center gap-2 cursor-pointer hover:bg-surface-container-high transition-colors duration-state-change';
+        const meta = PRIORITY_META.find(p => p.key === task.priority) || PRIORITY_META[2];
+        const dueText = task.deadline ? formatShortDate(task.deadline).replace(/, \d{4}$/, '') : '';
+        const statusTag = task.is_overdue
+            ? '<span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-error/10 text-error shrink-0">Overdue</span>'
+            : (task.approaching ? '<span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-vibe-purple/15 text-accent-text shrink-0">Soon</span>' : '');
         li.innerHTML = `
-            <div class="dash-task-info">
-                <div class="dash-task-top">
-                    <span class="dash-task-title">${escapeHtml(task.title)}</span>
-                    <span class="badge ${pClass}">${escapeHtml(task.priority_code)} · ${escapeHtml(task.priority)}</span>
-                    ${repeatBadge}
-                    ${badgeLabel ? `<span class="badge badge-overdue">${badgeLabel}</span>` : ''}
-                </div>
-                <div class="dash-task-meta">
-                    <span>${escapeHtml(task.category || 'Other')}</span>
-                    <span>Deadline: ${escapeHtml(formatShortDate(task.deadline))}</span>
-                </div>
-            </div>
+            <span class="font-label text-[12px] text-on-surface truncate flex-1">${escapeHtml(task.title)}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${meta.pillClass}">${escapeHtml(task.priority_code || meta.code)}</span>
+            ${statusTag}
+            <span class="text-[10px] text-on-surface-variant shrink-0">${escapeHtml(dueText)}</span>
         `;
         li.addEventListener('click', () => openDashModal(task));
         ul.appendChild(li);
@@ -138,6 +254,8 @@ function renderUpcomingList(tasks) {
 function renderPriorityOverview(dist, totalTasks) {
     const container = document.getElementById('priority-overview');
     const empty = document.getElementById('priority-overview-empty');
+    setText('priority-total-badge', `${totalTasks} total`);
+    if (!container || !empty) return;
     container.innerHTML = '';
 
     if (!totalTasks) {
@@ -150,71 +268,55 @@ function renderPriorityOverview(dist, totalTasks) {
         const info = dist[meta.key] || { total: 0, active: 0, completed: 0 };
         const pct = totalTasks ? Math.round((info.total / totalTasks) * 100) : 0;
         const row = document.createElement('div');
-        row.className = 'priority-row';
+        row.className = 'flex flex-col gap-1';
         row.innerHTML = `
-            <div class="priority-row-head">
-                <span><span class="badge ${meta.badgeClass}">${meta.code} · ${meta.key}</span></span>
-                <span class="priority-counts">${info.total} total (${info.active} active)</span>
+            <div class="flex items-center justify-between gap-1 text-[11px]">
+                <span class="font-label font-medium text-on-surface">${meta.code} &middot; ${meta.key}</span>
+                <span class="font-mono text-[10px] text-on-surface-variant tabular-nums">${info.total} (${info.active})</span>
             </div>
-            <div class="progress-track">
-                <div class="progress-fill ${meta.colorClass}" style="width: ${pct}%;"></div>
+            <div class="neu-inset bg-surface-dim h-2 w-full rounded-full p-0.5 overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-300" style="width: ${pct}%; background-color: ${meta.barColor};"></div>
             </div>
         `;
         container.appendChild(row);
     });
 }
 
-function renderWeeklySection(weekly) {
-    lastWeeklyPayload = weekly;
-    const wrap = document.getElementById('weekly-chart-wrap');
-    const empty = document.getElementById('weekly-empty-msg');
-    if (!weekly.total_completed_last_7_days) {
-        wrap.style.display = 'none';
-        empty.style.display = 'block';
-        return;
-    }
-    wrap.style.display = 'block';
-    empty.style.display = 'none';
-    renderChart(weekly.labels, weekly.data);
-}
+function renderWeeklySection(productivity) {
+    const container = document.getElementById('weekly-pill-bars');
+    const emptyMsg = document.getElementById('weekly-empty-msg');
+    if (!container || !productivity) return;
+    const { buckets, total, previous_total: previous, days, undated } = productivity;
+    const taskLabel = count => `${count} ${count === 1 ? 'task' : 'tasks'}`;
+    const dateLabel = (iso, options = { month: 'short', day: 'numeric' }) =>
+        new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, options);
+    const period = (first, last) => `${dateLabel(first)} – ${dateLabel(last, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+    setText('productivity-heading', days === 7 ? 'Weekly Productivity Overview' : 'Productivity Overview');
+    setText('weekly-total-label', taskLabel(total));
+    const delta = total - previous;
+    const change = delta === 0 ? 'No change' : `${delta > 0 ? '+' : ''}${delta} ${Math.abs(delta) === 1 ? 'task' : 'tasks'}`;
+    const percent = previous > 0 && delta !== 0 ? ` (${delta > 0 ? '+' : ''}${Math.round(delta / previous * 100)}%)` : '';
+    setText('productivity-comparison', `${change}${percent} vs ${days === 7 ? 'previous week' : 'previous period'} (${period(productivity.previous_start, productivity.previous_end)}: ${taskLabel(previous)})`);
 
-function renderChart(labels, data) {
-    const ctx = document.getElementById('weeklyChart').getContext('2d');
-    if (chartInstance) chartInstance.destroy();
-    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-    const tickColor = isLight ? '#475569' : '#cbd5e1';
-    const gridColor = isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(148, 163, 184, 0.12)';
-    chartInstance = new Chart(ctx, {
-        type: 'bar',
-        data: {
-            labels: labels,
-            datasets: [{
-                label: 'Tasks completed',
-                data: data,
-                backgroundColor: isLight ? 'rgba(30, 58, 138, 0.85)' : 'rgba(59, 130, 246, 0.85)',
-                hoverBackgroundColor: isLight ? 'rgba(37, 99, 235, 0.95)' : 'rgba(96, 165, 250, 0.95)',
-                borderRadius: 6,
-            }]
-        },
-        options: {
-            responsive: true,
-            plugins: {
-                legend: { display: false },
-                tooltip: { mode: 'index', intersect: false }
-            },
-            scales: {
-                x: {
-                    ticks: { color: tickColor },
-                    grid: { color: gridColor }
-                },
-                y: {
-                    beginAtZero: true,
-                    ticks: { stepSize: 1, color: tickColor },
-                    grid: { color: gridColor }
-                }
-            }
-        }
-    });
+    emptyMsg.textContent = `${period(productivity.start, productivity.end)} · ${total ? `${taskLabel(total)} completed` : 'No tasks completed'}${days > 14 ? ' · Grouped in 7-day periods' : ''}${undated ? ` · ${taskLabel(undated)} without completion dates excluded` : ''}.`;
+    const peak = Math.max(0, ...buckets.map(bucket => bucket.count));
+    const tickStep = Math.max(1, Math.ceil(peak / 4));
+    const axisMax = tickStep * 4;
+    // Reserve the same plot height for each column; zero values have no purple fill.
+    container.style.minWidth = `${32 + buckets.length * (days > 14 ? 82 : 38)}px`;
+    const ticks = [4, 3, 2, 1, 0].map(tick => `<div style="position:absolute;left:0;right:0;top:${(4 - tick) * 25}%;border-top:1px dashed #B5BFC6"><span style="position:absolute;right:100%;margin-right:6px;transform:translateY(-50%);font-size:11px;color:#50606E">${tick * tickStep}</span></div>`).join('');
+    const columns = buckets.map(bucket => {
+        const label = days === 7 ? dateLabel(bucket.start, { weekday: 'short' }) : dateLabel(bucket.start);
+        const fullLabel = bucket.start === bucket.end ? dateLabel(bucket.start, { month: 'short', day: 'numeric', year: 'numeric' }) : period(bucket.start, bucket.end);
+        return `<div role="listitem" class="flex flex-col items-center min-w-0" title="${escapeHtml(fullLabel)}: ${taskLabel(bucket.count)}" aria-label="${escapeHtml(fullLabel)}: ${taskLabel(bucket.count)}">
+            <div class="neu-inset bg-surface-dim rounded-full flex items-end justify-center relative" style="width:12px;height:112px;">
+              ${bucket.count ? `<div class="bg-vibe-purple rounded-full w-full" style="height:${bucket.count / axisMax * 100}%"></div>` : ''}
+            </div>
+            <span class="font-label text-body-sm text-on-surface-variant mt-2 whitespace-nowrap">${escapeHtml(label)}</span>
+            <span class="font-mono text-mono-sm text-on-surface tabular-nums">${bucket.count}</span>
+        </div>`;
+    }).join('');
+    container.innerHTML = `<div style="padding-left:32px;padding-top:8px"><div style="position:relative;height:112px"><div aria-hidden="true" style="position:absolute;inset:0;pointer-events:none">${ticks}</div><div style="position:relative;display:grid;grid-template-columns:repeat(${buckets.length},minmax(0,1fr))">${columns}</div></div><div style="height:44px" aria-hidden="true"></div></div>`;
 }
 
 async function completeTask(taskId) {
@@ -235,6 +337,7 @@ async function completeTask(taskId) {
 
 function openDashModal(task) {
     const form = document.getElementById('dash-task-form');
+    if (!form) return;
     form.id.value = task.id;
     form.title.value = task.title;
     form.description.value = task.description || '';
@@ -255,7 +358,8 @@ function openDashModal(task) {
 }
 
 function closeDashModal() {
-    document.getElementById('dash-task-modal').style.display = 'none';
+    const modal = document.getElementById('dash-task-modal');
+    if (modal) modal.style.display = 'none';
 }
 
 async function saveDashTask(e) {

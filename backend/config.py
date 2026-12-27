@@ -43,6 +43,10 @@ class Config:
     }
 
     # Session & Cookie security
+    # Cookies are scoped to a host, not a TCP port. A distinct name prevents
+    # another local Flask application from overwriting Planova's session.
+    SESSION_COOKIE_NAME = 'planova_session'
+    SESSION_COOKIE_PATH = '/'
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = os.getenv('SESSION_COOKIE_SAMESITE', 'Lax')
     SESSION_COOKIE_SECURE = (

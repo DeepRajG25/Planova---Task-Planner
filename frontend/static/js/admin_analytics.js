@@ -84,7 +84,7 @@
                 'liked-chart-empty',
                 data.most_appreciated_features || [],
                 'Selections',
-                'rgba(59, 130, 246, 0.85)'
+                'rgba(172, 88, 233, 0.85)'
             );
             renderHorizontalBarChart(
                 'improvementsChart',
@@ -159,7 +159,7 @@
                 datasets: [{
                     label: 'Responses',
                     data: [1, 2, 3, 4, 5].map((s) => Number(dist[String(s)] || 0)),
-                    backgroundColor: ['#ef4444', '#f97316', '#eab308', '#3b82f6', '#22c55e'],
+                    backgroundColor: ['#ef4444', '#f97316', '#eab308', '#7b2cbf', '#22c55e'],
                     borderRadius: 6,
                 }],
             },
@@ -198,8 +198,8 @@
                     {
                         label: 'Responses',
                         data: trends.counts || [],
-                        borderColor: '#3b82f6',
-                        backgroundColor: 'rgba(59, 130, 246, 0.18)',
+                        borderColor: '#7b2cbf',
+                        backgroundColor: 'rgba(172, 88, 233, 0.18)',
                         tension: 0.25,
                         fill: true,
                         yAxisID: 'y',

@@ -78,9 +78,9 @@ class ThemeDashboardFeedbackAndDeadlineTestCase(unittest.TestCase):
         self.register_and_login()
         dash_html = self.client.get('/').data.decode('utf-8')
 
-        # Nav no longer has standalone Feedback link
-        nav_block = dash_html.split('<div class="nav-links">', 1)[1].split('</div>', 1)[0]
-        self.assertNotIn('href="/feedback"', nav_block)
+        # Retain the redesigned navigation rail and its standalone Feedback link.
+        nav_block = dash_html.split('<aside id="left-rail"', 1)[1].split('</aside>', 1)[0]
+        self.assertIn('href="/feedback"', nav_block)
 
         # Dashboard bottom feedback card is rendered with exact heading/description & button
         self.assertIn('id="dashboard-feedback-card"', dash_html)

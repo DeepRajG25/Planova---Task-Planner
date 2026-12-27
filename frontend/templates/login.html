@@ -15,7 +15,9 @@
         })();
     </script>
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/planova-logo.svg') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Afacad+Flux:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@400;500;600&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/scrollbars.css') }}">
 </head>
 <body class="login-page">
     <div class="login-card">
@@ -25,10 +27,10 @@
             <p class="tagline">Plan Better. Stay Focused. Achieve More.</p>
         </div>
 
-        <form id="loginForm" class="auth-form">
+        <form id="loginForm" class="auth-form" method="post" action="{{ url_for('auth.login') }}">
             <h2>Sign In</h2>
-            <label for="login-username">Username</label>
-            <input id="login-username" type="text" name="username" placeholder="Enter your username" required autocomplete="username">
+            <label for="login-username">Username or email</label>
+            <input id="login-username" type="text" name="username" placeholder="Enter your username or email" required autocomplete="username" autocapitalize="none" spellcheck="false">
             <label for="login-password">Password</label>
             <input id="login-password" type="password" name="password" placeholder="Enter your password" required autocomplete="current-password">
             <button type="submit" class="btn-primary">Log In</button>
@@ -47,7 +49,7 @@
             <button type="submit" class="btn-primary">Create Account</button>
         </form>
 
-        <p id="msg" class="auth-msg"></p>
+        <p id="msg" class="auth-msg" role="status" aria-live="polite"></p>
 
         <p class="auth-switch">
             <span id="switch-text">Don't have an account?</span>
@@ -95,22 +97,31 @@
         loginForm.addEventListener('submit', async e => {
             e.preventDefault();
             msg.textContent = '';
-            const form = new FormData(loginForm);
-            const resp = await fetch('/api/auth/login', {
-                method: 'POST',
-                body: form
-            });
-            const data = await resp.json();
-            if (resp.ok) {
-                try {
-                    if (data.theme === 'light' || data.theme === 'dark') {
-                        localStorage.setItem('planova-theme', data.theme);
-                    }
-                } catch (err) {}
-                window.location = '/';
-            } else {
+            const button = loginForm.querySelector('button[type="submit"]');
+            button.disabled = true;
+            button.textContent = 'Signing in…';
+            try {
+                const resp = await fetch(loginForm.action, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    body: new FormData(loginForm)
+                });
+                const data = await resp.json();
+                if (resp.ok) {
+                    try { if (['light', 'dark'].includes(data.theme)) localStorage.setItem('planova-theme', data.theme); } catch (err) {}
+                    window.location.assign('/');
+                    return;
+                }
                 msg.className = 'auth-msg error';
-                msg.textContent = data.error || 'Login failed';
+                msg.textContent = resp.status === 401
+                    ? 'Invalid credentials. Check your username or registered email and password.'
+                    : (data.error || 'Login failed. Please try again.');
+            } catch (error) {
+                msg.className = 'auth-msg error';
+                msg.textContent = 'Unable to sign in. Check that the server is running and try again.';
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Log In';
             }
         });
 

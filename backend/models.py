@@ -51,11 +51,19 @@ class User(db.Model):
         if self.custom_avatar_data:
             ver = int(self.custom_avatar_updated_at.timestamp()) if self.custom_avatar_updated_at else 1
             return f'/api/profile/avatar/{self.id}?v={ver}'
+        if self.avatar == 'custom':
+            return '/api/profile/photo'
         avatar_id = self.avatar or 'avatar-01'
         return f'/static/img/avatars/{avatar_id}.svg'
 
     def __repr__(self):
         return f'<User {self.username}>'
+
+
+class ProfilePhoto(db.Model):
+    __tablename__ = 'profile_photos'
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    data = db.Column(db.LargeBinary, nullable=False)
 
 
 # ---------------------------------------------------------------------------

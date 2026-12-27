@@ -27,9 +27,11 @@ def are_users_connected(user_a_id: int, user_b_id: int) -> bool:
 
 def _safe_avatar_url(viewer_id: int, target_user: User, is_connected: bool) -> str:
     """Expose uploaded custom pictures only to the user or accepted connections."""
+    if (viewer_id == target_user.id or is_connected) and target_user.avatar == 'custom':
+        return f'/api/profile/avatar/{target_user.id}'
     if (viewer_id == target_user.id or is_connected) and target_user.custom_avatar_data:
         return target_user.avatar_url
-    avatar_id = target_user.avatar or 'avatar-01'
+    avatar_id = target_user.avatar if target_user.avatar not in (None, 'custom') else 'avatar-01'
     return f'/static/img/avatars/{avatar_id}.svg'
 
 

@@ -624,11 +624,70 @@ def delete_task(user_id: int, task_id: int) -> None:
     db.session.commit()
 
 
-def get_dashboard_summary(user_id: int) -> dict:
+def get_productivity(tasks, today, range_key, start=None, end=None, *, demo=False):
+    """Count dated completions in a selected period and its preceding equal-length period."""
+    if range_key == 'custom':
+        try:
+            first, last = date.fromisoformat(start or ''), date.fromisoformat(end or '')
+        except ValueError:
+            raise AppError('Enter valid start and end dates.', 400)
+        if first > last or last > today or (last - first).days >= 90:
+            raise AppError('Choose a valid date range of up to 90 days ending no later than today.', 400)
+    elif range_key in ('7', '30', '90'):
+        last = today
+        first = last - timedelta(days=int(range_key) - 1)
+    else:
+        raise AppError('Invalid productivity range.', 400)
+
+    duration = (last - first).days + 1
+    if first.toordinal() <= duration:
+        raise AppError('Date range is too early for a previous-period comparison.', 400)
+    previous_first = first - timedelta(days=duration)
+    daily = {}
+    undated = 0
+    for task in (() if demo else tasks):
+        if task.status != 'Completed':
+            continue
+        if task.completed_at is None:
+            undated += 1
+            continue
+        day = task.completed_at.date()
+        if previous_first <= day <= last:
+            daily[day] = daily.get(day, 0) + 1
+
+    if demo:
+        # Chart-only synthetic completions; never insert or change database records.
+        sample = (3, 0, 5, 2, 4, 1, 3, 1, 2, 0, 2, 1, 3, 1)
+        for age in range(min(today.toordinal(), 180)):
+            day = today - timedelta(days=age)
+            if previous_first <= day <= last:
+                daily[day] = sample[age % len(sample)] if age < 14 else (age * 7 + age // 7) % 6
+
+    step = 1 if duration <= 14 else 7
+    buckets = []
+    for offset in range(0, duration, step):
+        count_days = min(step, duration - offset)
+        bucket_start = first + timedelta(days=offset)
+        bucket_end = bucket_start + timedelta(days=count_days - 1)
+        buckets.append({
+            'start': bucket_start.isoformat(), 'end': bucket_end.isoformat(),
+            'count': sum(daily.get(bucket_start + timedelta(days=i), 0) for i in range(count_days)),
+        })
+    previous_total = sum(count for day, count in daily.items() if day < first)
+    return {
+        'start': first.isoformat(), 'end': last.isoformat(), 'days': duration,
+        'buckets': buckets, 'total': sum(bucket['count'] for bucket in buckets),
+        'previous_total': previous_total, 'previous_start': previous_first.isoformat(),
+        'previous_end': (first - timedelta(days=1)).isoformat(), 'undated': undated, 'demo': demo,
+    }
+
+
+def get_dashboard_summary(user_id: int, range_key='7', start=None, end=None, *, demo=False) -> dict:
     """Compute dashboard statistics, focus list, upcoming deadlines, priority breakdown, and weekly completions."""
     sync_recurring_tasks(user_id)
     now = datetime.now()
     all_tasks = Task.query.filter_by(user_id=user_id).all()
+    productivity = get_productivity(all_tasks, now.date(), range_key, start, end, demo=demo)
 
     total = len(all_tasks)
     completed = sum(1 for t in all_tasks if t.status == 'Completed')
@@ -692,6 +751,7 @@ def get_dashboard_summary(user_id: int) -> dict:
         'priority_distribution': priority_distribution,
         'upcoming_deadlines': upcoming_deadlines,
         'todays_focus': todays_focus,
+        'productivity': productivity,
         'weekly': {
             'labels': days,
             'data': counts,

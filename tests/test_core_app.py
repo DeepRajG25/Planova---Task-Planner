@@ -10,8 +10,7 @@ from backend.models import CalendarEvent
 class PlanovaTestCase(unittest.TestCase):
     def setUp(self):
         self.db_fd, self.db_path = tempfile.mkstemp(suffix='.db')
-        self.app = create_app()
-        self.app.config.update({
+        self.app = create_app({
             'TESTING': True,
             'SQLALCHEMY_DATABASE_URI': f'sqlite:///{self.db_path}',
         })

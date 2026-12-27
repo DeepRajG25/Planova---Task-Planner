@@ -14,32 +14,17 @@
     <div class="avatar-preview-frame">
         <img id="profile-avatar-preview" src="{{ profile.avatar_url }}" alt="Selected profile avatar" class="avatar-preview-img">
     </div>
-    <div class="avatar-preview-body">
-        <div class="avatar-preview-head">
-            <div>
-                <h2 id="profile-card-user-name" class="panel-title" style="margin-bottom:0.2rem;">{{ profile.full_name or profile.username }}</h2>
-                <p id="profile-avatar-status" class="subtitle">
-                    {% if profile.has_custom_avatar %}Custom profile picture active{% else %}Using assigned Planova avatar · Upload your own JPG, PNG, or WEBP (max 2 MB){% endif %}
-                </p>
-            </div>
-        </div>
-        <div class="avatar-upload-actions">
-            <input id="custom-avatar-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden>
-            <button type="button" id="change-picture-btn" class="btn-primary btn-sm">Change Profile Picture</button>
-            <button
-                type="button"
-                id="remove-custom-avatar-btn"
-                class="btn-secondary btn-sm"
-                {% if not profile.has_custom_avatar %}style="display:none;"{% endif %}
-            >Remove Custom Picture</button>
-        </div>
-        <div id="custom-avatar-preview-actions" class="avatar-preview-confirm" style="display:none;">
-            <span id="custom-avatar-selected-info" class="subtitle"></span>
-            <div class="avatar-confirm-btns">
-                <button type="button" id="save-custom-avatar-btn" class="btn-primary btn-sm">Save Picture</button>
-                <button type="button" id="cancel-custom-avatar-btn" class="btn-secondary btn-sm">Cancel</button>
-            </div>
-        </div>
+    <div>
+        <h2 class="panel-title" style="margin-bottom:0.2rem;">Profile Picture</h2>
+        <p class="subtitle">Upload a photo from your device or choose an avatar below.</p>
+        <form id="profile-photo-form" class="profile-photo-form">
+            <button type="button" id="choose-photo-btn" class="btn-secondary">Choose photo</button>
+            <input type="file" id="profile-photo-file" hidden accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">
+            <button type="submit" class="btn-primary" id="save-photo-btn" disabled>Save photo</button>
+            <button type="button" class="btn-secondary" id="cancel-photo-btn" hidden>Cancel</button>
+            <button type="button" class="btn-secondary" id="remove-custom-avatar-btn" {% if not profile.has_custom_avatar %}hidden{% endif %}>Remove Custom Picture</button>
+            <p id="profile-photo-status" class="subtitle" role="status" aria-live="polite">JPG, PNG or WebP · Up to 10 MB</p>
+        </form>
     </div>
 </section>
 

@@ -1,5 +1,7 @@
 from flask import Blueprint, Response, g, jsonify, render_template, request, session
+from .. import db
 from ..errors import AppError
+from ..models import ProfilePhoto
 from ..routes.auth import login_required
 from ..services.auth_service import VALID_AVATARS
 from ..services.profile_service import (
@@ -7,9 +9,11 @@ from ..services.profile_service import (
     get_custom_profile_picture,
     get_profile,
     remove_custom_profile_picture,
+    save_profile_photo,
     update_profile,
     upload_custom_profile_picture,
 )
+from ..services.photo_service import MAX_PHOTO_BYTES
 
 bp = Blueprint('profile', __name__)
 
@@ -55,6 +59,23 @@ def get_avatar_image(target_user_id: int | None = None):
     resp.headers['Cache-Control'] = 'private, no-store'
     resp.headers['X-Content-Type-Options'] = 'nosniff'
     return resp
+
+@bp.route('/api/profile/photo', methods=['GET'])
+@login_required
+def profile_photo():
+    photo = db.session.get(ProfilePhoto, g.current_user.id)
+    if photo is None or g.current_user.avatar != 'custom':
+        raise AppError('Profile photo not found.', 404)
+    return Response(photo.data, mimetype='image/png', headers={'Cache-Control': 'no-store, private'})
+
+
+@bp.route('/api/profile/photo', methods=['POST'])
+@login_required
+def upload_profile_photo():
+    file = request.files.get('photo')
+    if file is None:
+        raise AppError('Choose a profile picture first.', 400)
+    return jsonify(save_profile_photo(g.current_user.id, file.read(MAX_PHOTO_BYTES + 1)))
 
 
 @bp.route('/api/profile/', methods=['PATCH'])

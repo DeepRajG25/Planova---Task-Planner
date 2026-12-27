@@ -6,6 +6,7 @@ from flask import Flask, request
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.security import generate_password_hash
 from .config import Config
 from .errors import register_error_handlers
 
@@ -67,6 +68,10 @@ def create_app(test_config: dict | None = None):
         response.headers.setdefault('X-Content-Type-Options', 'nosniff')
         response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
         response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+        # Dynamic pages and API responses can contain account-specific data or
+        # sign-in redirects. Do not let browser/proxy caches reuse them.
+        if request.endpoint != 'static':
+            response.headers['Cache-Control'] = 'no-store, private'
 
         allowed_origins = app.config.get('CORS_ALLOWED_ORIGINS') or []
         origin = request.headers.get('Origin')
@@ -104,6 +109,20 @@ def create_app(test_config: dict | None = None):
         )
 
     _maybe_start_notification_scheduler(app)
+
+    @app.cli.command('reset-password')
+    @click.argument('username')
+    def reset_password_cmd(username):
+        """Reset an existing user's password with a private terminal prompt."""
+        user = models.User.query.filter_by(username=username).first()
+        if user is None:
+            raise click.ClickException(f'User "{username}" not found.')
+        password = click.prompt('New password', hide_input=True, confirmation_prompt=True)
+        if not password:
+            raise click.ClickException('Password cannot be empty.')
+        user.password_hash = generate_password_hash(password)
+        db.session.commit()
+        click.echo(f'Password updated for "{username}".')
 
     return app
 

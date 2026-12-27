@@ -6,29 +6,27 @@
  * - Manages Delete Account confirmation modal, password re-auth, loading locks, and session exit
  */
 (function () {
-    const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
-    const ALLOWED_EXT_RE = /\.(jpe?g|png|webp)$/i;
 
     const state = {
         savingProfile: false,
         savingAvatar: false,
         deletingAccount: false,
         hasCustomAvatar: false,
-        currentAvatarUrl: '',
-        pendingFile: null,
-        pendingObjectUrl: null,
         updateKey: generateKey(),
         avatarKey: generateKey(),
         deleteKey: generateKey(),
+        pendingPhoto: null,
+        previewUrl: null,
+        savedAvatarUrl: null,
     };
 
     document.addEventListener('DOMContentLoaded', () => {
         const card = document.getElementById('profile-avatar-card');
         const previewImg = document.getElementById('profile-avatar-preview');
         state.hasCustomAvatar = card?.dataset.hasCustom === 'true';
-        state.currentAvatarUrl = previewImg?.getAttribute('src') || '';
+        state.savedAvatarUrl = previewImg?.getAttribute('src') || '';
         bindAvatarPicker();
-        bindCustomAvatarUpload();
+        bindPhotoUpload();
         bindProfileForm();
         bindNotificationPreferences();
         loadProfileConnections();
@@ -45,184 +43,146 @@
                 const avatarId = tile.dataset.avatar;
                 if (!avatarId || (tile.classList.contains('is-selected') && !state.hasCustomAvatar)) return;
 
-                clearPendingFilePreview(false);
+                clearPendingPhoto();
                 await saveAvatarSelection(avatarId, grid);
             });
         });
     }
 
-    function bindCustomAvatarUpload() {
-        const input = document.getElementById('custom-avatar-input');
-        const changeBtn = document.getElementById('change-picture-btn');
-        const saveBtn = document.getElementById('save-custom-avatar-btn');
-        const cancelBtn = document.getElementById('cancel-custom-avatar-btn');
+    function updateAvatarDisplay(user, refresh = false) {
+        const src = user.avatar_url + (refresh ? `${user.avatar_url.includes('?') ? '&' : '?'}v=${Date.now()}` : '');
+        state.hasCustomAvatar = Boolean(user.has_custom_avatar);
         const removeBtn = document.getElementById('remove-custom-avatar-btn');
-
-        if (changeBtn && input) {
-            changeBtn.addEventListener('click', () => {
-                if (!state.savingAvatar) input.click();
-            });
-        }
-        if (input) {
-            input.addEventListener('change', () => handleFileSelection(input));
-        }
-        if (saveBtn) {
-            saveBtn.addEventListener('click', uploadPendingCustomPicture);
-        }
-        if (cancelBtn) {
-            cancelBtn.addEventListener('click', () => clearPendingFilePreview(true));
-        }
-        if (removeBtn) {
-            removeBtn.addEventListener('click', removeCustomPicture);
-        }
+        if (removeBtn) removeBtn.hidden = !state.hasCustomAvatar;
+        state.savedAvatarUrl = src;
+        clearPendingPhoto();
+        ['#profile-avatar-preview', '#profile-summary-avatar', '.user-avatar img'].forEach(selector => {
+            const img = document.querySelector(selector);
+            if (img) img.src = src;
+        });
+        document.querySelectorAll('.avatar-tile').forEach(tile => {
+            const selected = !user.has_custom_avatar && tile.dataset.avatar === user.avatar;
+            tile.classList.toggle('is-selected', selected);
+            tile.setAttribute('aria-pressed', String(selected));
+        });
     }
 
-    function handleFileSelection(input) {
-        const file = input.files && input.files[0];
-        if (!file) return;
-
-        if (!ALLOWED_EXT_RE.test(file.name)) {
-            input.value = '';
-            showToast('Please choose a valid JPG, JPEG, PNG, or WEBP image.', 'error', { title: 'Invalid File' });
-            return;
-        }
-        if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
-            input.value = '';
-            showToast('Profile picture must be 2 MB or smaller.', 'error', { title: 'File Too Large' });
-            return;
-        }
-
-        if (state.pendingObjectUrl) {
-            URL.revokeObjectURL(state.pendingObjectUrl);
-        }
-        state.pendingFile = file;
-        state.pendingObjectUrl = URL.createObjectURL(file);
-
-        const previewImg = document.getElementById('profile-avatar-preview');
-        const confirmRow = document.getElementById('custom-avatar-preview-actions');
-        const infoEl = document.getElementById('custom-avatar-selected-info');
-        if (previewImg) previewImg.src = state.pendingObjectUrl;
-        if (infoEl) {
-            const kb = Math.max(1, Math.round(file.size / 1024));
-            infoEl.textContent = `Preview ready: ${file.name} (${kb} KB)`;
-        }
-        if (confirmRow) confirmRow.style.display = 'flex';
+    function clearPendingPhoto() {
+        if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+        state.previewUrl = null;
+        state.pendingPhoto = null;
+        const preview = document.getElementById('profile-avatar-preview');
+        if (preview && state.savedAvatarUrl) preview.src = state.savedAvatarUrl;
+        const form = document.getElementById('profile-photo-form');
+        if (!form) return;
+        form.reset();
+        document.getElementById('save-photo-btn').disabled = true;
+        document.getElementById('cancel-photo-btn').hidden = true;
+        document.getElementById('profile-photo-status').textContent = 'JPG, PNG or WebP · Up to 10 MB';
     }
 
-    function clearPendingFilePreview(restoreImage) {
-        if (state.pendingObjectUrl) {
-            URL.revokeObjectURL(state.pendingObjectUrl);
-            state.pendingObjectUrl = null;
-        }
-        state.pendingFile = null;
-        const input = document.getElementById('custom-avatar-input');
-        const confirmRow = document.getElementById('custom-avatar-preview-actions');
-        const previewImg = document.getElementById('profile-avatar-preview');
-        if (input) input.value = '';
-        if (confirmRow) confirmRow.style.display = 'none';
-        if (restoreImage && previewImg && state.currentAvatarUrl) {
-            previewImg.src = state.currentAvatarUrl;
-        }
+    function lockAvatarControls(locked) {
+        state.savingAvatar = locked;
+        document.querySelectorAll('.avatar-tile, #choose-photo-btn, #cancel-photo-btn, #remove-custom-avatar-btn').forEach(btn => { btn.disabled = locked; });
+        const save = document.getElementById('save-photo-btn');
+        if (save) save.disabled = locked || !state.pendingPhoto;
     }
 
-    async function uploadPendingCustomPicture() {
-        if (!state.pendingFile || state.savingAvatar) return;
-
-        const saveBtn = document.getElementById('save-custom-avatar-btn');
-        const cancelBtn = document.getElementById('cancel-custom-avatar-btn');
-        const changeBtn = document.getElementById('change-picture-btn');
-        state.savingAvatar = true;
-        if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Saving...'; }
-        if (cancelBtn) cancelBtn.disabled = true;
-        if (changeBtn) changeBtn.disabled = true;
-
+    async function preparePhoto(file) {
+        if (!file || file.size > 10 * 1024 * 1024 || !/\.(jpe?g|png|webp)$/i.test(file.name)) {
+            throw new Error('Choose a JPG, PNG or WebP image up to 10 MB.');
+        }
+        const url = URL.createObjectURL(file);
         try {
-            const formData = new FormData();
-            formData.append('avatar_file', state.pendingFile);
-            const resp = await fetch('/api/profile/avatar', {
-                method: 'POST',
-                body: formData,
-            });
-            const data = await resp.json();
-            if (!resp.ok) {
-                showToast(data.error || 'Unable to upload profile picture.', 'error', { title: 'Upload Failed' });
-                return;
+            const image = new Image();
+            image.src = url;
+            await image.decode();
+            if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth * image.naturalHeight > 40_000_000) {
+                throw new Error('Image dimensions are too large. Choose a smaller image.');
             }
-            applyAvatarState(data.user);
-            clearPendingFilePreview(false);
-            showToast(data.message || 'Custom profile picture uploaded successfully!', 'success', { title: 'Profile Updated' });
-        } catch (err) {
-            console.error('Custom avatar upload error:', err);
-            showToast('Unable to upload profile picture. Please try again.', 'error', { title: 'Upload Failed' });
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            const side = Math.min(image.naturalWidth, image.naturalHeight);
+            ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+            if (!blob) throw new Error('Unable to prepare this image.');
+            return blob;
         } finally {
-            state.savingAvatar = false;
-            if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Picture'; }
-            if (cancelBtn) cancelBtn.disabled = false;
-            if (changeBtn) changeBtn.disabled = false;
+            URL.revokeObjectURL(url);
         }
     }
 
-    async function removeCustomPicture() {
-        if (state.savingAvatar || !state.hasCustomAvatar) return;
-        const removeBtn = document.getElementById('remove-custom-avatar-btn');
-        state.savingAvatar = true;
-        if (removeBtn) { removeBtn.disabled = true; removeBtn.textContent = 'Removing...'; }
-
-        try {
-            const resp = await fetch('/api/profile/avatar', { method: 'DELETE' });
-            const data = await resp.json();
-            if (!resp.ok) {
-                showToast(data.error || 'Unable to remove custom picture.', 'error', { title: 'Error' });
-                return;
+    function bindPhotoUpload() {
+        const form = document.getElementById('profile-photo-form');
+        if (!form) return;
+        const fileInput = document.getElementById('profile-photo-file');
+        const preview = document.getElementById('profile-avatar-preview');
+        const status = document.getElementById('profile-photo-status');
+        const save = document.getElementById('save-photo-btn');
+        state.savedAvatarUrl = preview.src;
+        document.getElementById('choose-photo-btn').addEventListener('click', () => fileInput.click());
+        document.getElementById('cancel-photo-btn').addEventListener('click', clearPendingPhoto);
+        fileInput.addEventListener('change', async () => {
+            const file = fileInput.files[0];
+            if (!file || state.savingAvatar) return;
+            clearPendingPhoto();
+            lockAvatarControls(true);
+            status.textContent = 'Preparing photo…';
+            try {
+                state.pendingPhoto = await preparePhoto(file);
+                state.previewUrl = URL.createObjectURL(state.pendingPhoto);
+                preview.src = state.previewUrl;
+                document.getElementById('cancel-photo-btn').hidden = false;
+                status.textContent = 'Preview ready. Save photo to apply it to your profile.';
+            } catch (error) {
+                clearPendingPhoto();
+                status.textContent = error.message || 'Unable to open this image.';
+            } finally {
+                lockAvatarControls(false);
             }
-            clearPendingFilePreview(false);
-            applyAvatarState(data.user);
-            showToast(data.message || 'Reverted to your assigned avatar.', 'success', { title: 'Profile Updated' });
-        } catch (err) {
-            console.error('Remove custom avatar error:', err);
-            showToast('Unable to remove custom picture. Please try again.', 'error', { title: 'Error' });
-        } finally {
-            state.savingAvatar = false;
-            if (removeBtn) { removeBtn.disabled = false; removeBtn.textContent = 'Remove Custom Picture'; }
-        }
-    }
-
-    function applyAvatarState(user) {
-        if (!user) return;
-        const hasCustom = Boolean(user.has_custom_avatar);
-        const newUrl = user.avatar_url || `/static/img/avatars/${user.avatar || 'avatar-01'}.svg`;
-        state.hasCustomAvatar = hasCustom;
-        state.currentAvatarUrl = newUrl;
-
-        const previewImg = document.getElementById('profile-avatar-preview');
-        const summaryImg = document.getElementById('profile-summary-avatar');
-        const statusEl = document.getElementById('profile-avatar-status');
-        const removeBtn = document.getElementById('remove-custom-avatar-btn');
-        const card = document.getElementById('profile-avatar-card');
-        if (previewImg) previewImg.src = newUrl;
-        if (summaryImg) summaryImg.src = newUrl;
-        if (card) card.dataset.hasCustom = hasCustom ? 'true' : 'false';
-        if (statusEl) {
-            statusEl.textContent = hasCustom
-                ? 'Custom profile picture active'
-                : 'Using assigned Planova avatar · Upload your own JPG, PNG, or WEBP (max 2 MB)';
-        }
-        if (removeBtn) removeBtn.style.display = hasCustom ? 'inline-flex' : 'none';
-
-        const grid = document.getElementById('avatar-picker-grid');
-        if (grid) {
-            grid.querySelectorAll('.avatar-tile').forEach((btn) => {
-                const selected = !hasCustom && btn.dataset.avatar === user.avatar;
-                btn.classList.toggle('is-selected', selected);
-                btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
-            });
-        }
+        });
+        document.getElementById('remove-custom-avatar-btn')?.addEventListener('click', async () => {
+            if (state.savingAvatar) return;
+            lockAvatarControls(true);
+            try {
+                const resp = await fetch('/api/profile/avatar', { method: 'DELETE' });
+                const result = await resp.json();
+                if (!resp.ok) throw new Error(result.error || 'Unable to remove photo.');
+                updateAvatarDisplay(result.user);
+                showToast(result.message, 'success');
+            } catch (error) {
+                showToast(error.message, 'error');
+            } finally {
+                lockAvatarControls(false);
+            }
+        });
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (!state.pendingPhoto || state.savingAvatar) return;
+            lockAvatarControls(true);
+            save.textContent = 'Saving…';
+            try {
+                const data = new FormData();
+                data.append('photo', state.pendingPhoto, 'profile.png');
+                const resp = await fetch('/api/profile/photo', { method: 'POST', body: data, credentials: 'same-origin' });
+                const result = await resp.json();
+                if (!resp.ok) throw new Error(result.error || 'Unable to save your photo.');
+                updateAvatarDisplay(result.user, true);
+                status.textContent = 'Profile photo saved.';
+                showToast(result.message, 'success', { title: 'Profile Updated' });
+            } catch (error) {
+                status.textContent = error.message || 'Upload failed. Please try again.';
+                showToast(status.textContent, 'error', { title: 'Upload Error' });
+            } finally {
+                save.textContent = 'Save photo';
+                lockAvatarControls(false);
+            }
+        });
     }
 
     async function saveAvatarSelection(avatarId, grid) {
-        state.savingAvatar = true;
-        const tiles = Array.from(grid.querySelectorAll('.avatar-tile'));
-        tiles.forEach((btn) => { btn.disabled = true; });
+        lockAvatarControls(true);
 
         try {
             const resp = await fetch('/api/profile/', {
@@ -240,19 +200,14 @@
             }
 
             state.avatarKey = generateKey();
-            applyAvatarState(data.user || {
-                avatar: avatarId,
-                avatar_url: `/static/img/avatars/${avatarId}.svg`,
-                has_custom_avatar: false,
-            });
+            updateAvatarDisplay(data.user);
 
             showToast(data.message || 'Profile picture updated successfully!', 'success', { title: 'Profile Updated' });
         } catch (err) {
             console.error('Avatar update error:', err);
             showToast('Something went wrong. Please try again.', 'error', { title: 'Update Error' });
         } finally {
-            state.savingAvatar = false;
-            tiles.forEach((btn) => { btn.disabled = false; });
+            lockAvatarControls(false);
         }
     }
 
