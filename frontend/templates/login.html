@@ -1,19 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Planova – Sign In</title>
-    <script>
-        (function () {
-            try {
-                var saved = localStorage.getItem('planova-theme');
-                if (saved === 'light' || saved === 'dark') {
-                    document.documentElement.setAttribute('data-theme', saved);
-                }
-            } catch (e) {}
-        })();
-    </script>
+    <script>try { localStorage.setItem("planova-theme", "light"); } catch (e) {}</script>
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/planova-logo.svg') }}">
     <link href="https://fonts.googleapis.com/css2?family=Afacad+Flux:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@400;500;600&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -108,7 +99,7 @@
                 });
                 const data = await resp.json();
                 if (resp.ok) {
-                    try { if (['light', 'dark'].includes(data.theme)) localStorage.setItem('planova-theme', data.theme); } catch (err) {}
+                    try { localStorage.setItem('planova-theme', 'light'); } catch (err) {}
                     window.location.assign('/');
                     return;
                 }

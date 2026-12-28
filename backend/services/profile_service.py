@@ -67,7 +67,7 @@ def profile_to_dict(user: User) -> dict:
         'avatar_url': user.avatar_url if has_custom else f'/static/img/avatars/{avatar_id}.svg',
         'has_custom_avatar': has_custom,
         'custom_avatar_filename': user.custom_avatar_filename if has_custom else None,
-        'theme': user.theme if user.theme in ('dark', 'light') else 'dark',
+        'theme': 'light',
         'timezone': user.timezone or 'UTC',
         'is_admin': bool(user.is_admin),
         'created_at': user.created_at.isoformat() if user.created_at else None,
@@ -295,8 +295,8 @@ def update_profile(user_id: int, data: dict) -> dict:
 
         if 'theme' in data:
             new_theme = sanitize_text(data.get('theme'), max_length=20, allow_newlines=False).lower()
-            if new_theme not in ('dark', 'light'):
-                raise AppError('Theme must be dark or light.', 400)
+            if new_theme != 'light':
+                raise AppError('Planova uses the light theme.', 400)
             if new_theme != user.theme:
                 user.theme = new_theme
                 changed_fields.append('theme')

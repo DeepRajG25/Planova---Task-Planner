@@ -30,7 +30,7 @@ class User(db.Model):
     password_hash = db.Column(db.String(255), nullable=False)
     is_admin = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())
     # optional profile fields
-    theme = db.Column(db.String(20), default='dark')  # dark / light
+    theme = db.Column(db.String(20), default='light')  # Planova uses the original light palette
     timezone = db.Column(db.String(50), default='UTC')
     notification_prefs = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.DateTime, default=utcnow_naive)

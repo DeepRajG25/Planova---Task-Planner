@@ -1,6 +1,5 @@
 <!DOCTYPE html>
-{% set active_theme = g.current_user.theme if g.current_user and g.current_user.theme in ('dark', 'light') else 'dark' %}
-<html lang="en" data-theme="{{ active_theme }}">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -288,30 +287,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <span class="material-symbols-outlined text-[18px] text-vibe-purple" aria-hidden="true">add</span>
             <span>Manage Tasks</span>
           </a>
-
-          <button
-                    type="button"
-                    id="theme-toggle-btn"
-                    class="theme-toggle-btn"
-                    aria-label="{{ 'Switch to dark mode' if active_theme == 'light' else 'Switch to light mode' }}"
-                    aria-pressed="{{ 'true' if active_theme == 'light' else 'false' }}"
-                    title="{{ 'Switch to dark mode' if active_theme == 'light' else 'Switch to light mode' }}"
-                >
-                    <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <circle cx="12" cy="12" r="5"/>
-                        <line x1="12" y1="1" x2="12" y2="3"/>
-                        <line x1="12" y1="21" x2="12" y2="23"/>
-                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
-                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-                        <line x1="1" y1="12" x2="3" y2="12"/>
-                        <line x1="21" y1="12" x2="23" y2="12"/>
-                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
-                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
-                    </svg>
-                    <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-                    </svg>
-                </button>
           <!-- Notifications Bell + Dropdown -->
           <div class="notif-wrapper relative" id="notif-wrapper">
             <button
@@ -832,7 +807,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     })();
   </script>
   {% if g.current_user %}
-  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <script src="{{ url_for('static', filename='js/notifications.js') }}"></script>
   {% endif %}
   <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>

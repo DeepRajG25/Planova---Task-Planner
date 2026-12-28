@@ -98,7 +98,7 @@ class FrontendAndIntegrityTestCase(unittest.TestCase):
 
         pages = {
             '/': [
-                'theme-toggle-btn', 'notif-wrapper', 'notif-bell-btn', 'notif-unread-badge', 'notif-dropdown',
+                'notif-wrapper', 'notif-bell-btn', 'notif-unread-badge', 'notif-dropdown',
                 'notif-mark-all-btn', 'notif-list', 'logout-btn',
                 'total-tasks', 'completed-tasks', 'pending-tasks', 'overdue-tasks',
                 'critical-tasks', 'high-tasks', 'todays-focus-list', 'upcoming-deadlines-list',
