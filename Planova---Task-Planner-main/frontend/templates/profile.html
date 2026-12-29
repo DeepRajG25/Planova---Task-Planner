@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}Profile &amp; Settings – Planova{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="welcome">Profile &amp; Account Settings</h1>
+        <p class="subtitle">Manage your personal details, account information, and security settings.</p>
+    </div>
+</div>
+
+<!-- Profile Picture Card & Avatar Picker -->
+<section class="panel avatar-preview-card" id="profile-avatar-card" data-has-custom="{{ 'true' if profile.has_custom_avatar else 'false' }}">
+    <div class="avatar-preview-frame">
+        <img id="profile-avatar-preview" src="{{ profile.avatar_url }}" alt="Selected profile avatar" class="avatar-preview-img">
+    </div>
+    <div>
+        <h2 class="panel-title" style="margin-bottom:0.2rem;">Profile Picture</h2>
+        <p class="subtitle">Upload a photo from your device or choose an avatar below.</p>
+        <form id="profile-photo-form" class="profile-photo-form">
+            <button type="button" id="choose-photo-btn" class="btn-secondary">Choose photo</button>
+            <input type="file" id="profile-photo-file" hidden accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">
+            <button type="submit" class="btn-primary" id="save-photo-btn" disabled>Save photo</button>
+            <button type="button" class="btn-secondary" id="cancel-photo-btn" hidden>Cancel</button>
+            <button type="button" class="btn-secondary" id="remove-custom-avatar-btn" {% if not profile.has_custom_avatar %}hidden{% endif %}>Remove Custom Picture</button>
+            <p id="profile-photo-status" class="subtitle" role="status" aria-live="polite">JPG, PNG or WebP · Up to 10 MB</p>
+        </form>
+    </div>
+</section>
+
+<section class="panel" aria-label="Avatar options">
+    <p class="subtitle" style="margin-bottom:0.75rem;">Or choose one of Planova's default avatars:</p>
+    <div id="avatar-picker-grid" class="avatar-grid">
+        {% for av in avatars %}
+        <button
+            type="button"
+            class="avatar-tile{% if not profile.has_custom_avatar and profile.avatar == av %} is-selected{% endif %}"
+            data-avatar="{{ av }}"
+            aria-label="Select {{ av }}"
+            aria-pressed="{{ 'true' if not profile.has_custom_avatar and profile.avatar == av else 'false' }}"
+        >
+            <img src="{{ url_for('static', filename='img/avatars/' ~ av ~ '.svg') }}" alt="{{ av }}" class="avatar-tile-img">
+        </button>
+        {% endfor %}
+    </div>
+</section>
+
+<!-- Live Profile Overview Card -->
+<section class="panel profile-summary-card" aria-label="Account summary">
+    <div class="profile-summary-grid">
+        <div class="profile-summary-user">
+            <img id="profile-summary-avatar" src="{{ profile.avatar_url }}" alt="Current avatar" class="profile-summary-avatar">
+            <div>
+                <span class="profile-meta-label">Full Name</span>
+                <strong id="profile-display-name" class="profile-meta-value">{{ profile.full_name or profile.username }}</strong>
+            </div>
+        </div>
+        <div>
+            <span class="profile-meta-label">Username</span>
+            <strong id="profile-display-username" class="profile-meta-value">@{{ profile.username }}</strong>
+        </div>
+        <div>
+            <span class="profile-meta-label">Email</span>
+            <strong id="profile-display-email" class="profile-meta-value">{{ profile.email }}</strong>
+        </div>
+        <div>
+            <span class="profile-meta-label">Date of Birth</span>
+            <strong id="profile-display-dob" class="profile-meta-value">{{ profile.date_of_birth or 'Not set' }}</strong>
+        </div>
+    </div>
+</section>
+
+<!-- Profile Update Form -->
+<section class="panel" id="edit-profile-section">
+    <h2 class="panel-title">Edit Profile &amp; Personal Information</h2>
+    <form id="profile-form" class="profile-form" novalidate>
+        <div class="modal-row">
+            <div class="field">
+                <label for="profile-full-name">Full Name *</label>
+                <input id="profile-full-name" type="text" name="full_name" value="{{ profile.full_name }}" maxlength="120" required autocomplete="name">
+            </div>
+            <div class="field">
+                <label for="profile-username">Username *</label>
+                <input id="profile-username" type="text" name="username" value="{{ profile.username }}" maxlength="80" required autocomplete="username">
+            </div>
+        </div>
+
+        <div class="modal-row">
+            <div class="field">
+                <label for="profile-email">Email Address *</label>
+                <input id="profile-email" type="email" name="email" value="{{ profile.email }}" maxlength="120" required autocomplete="email">
+            </div>
+            <div class="field">
+                <label for="profile-dob">Date of Birth</label>
+                <input id="profile-dob" type="date" name="date_of_birth" value="{{ profile.date_of_birth or '' }}">
+            </div>
+        </div>
+
+        <div class="profile-form-actions">
+            <button type="submit" id="save-profile-btn" class="btn-primary">Save Changes</button>
+        </div>
+    </form>
+</section>
+
+<!-- Notification Preferences -->
+<section class="panel" id="notification-preferences-section">
+    <h2 class="panel-title">Notification Preferences</h2>
+    <p class="subtitle" style="margin-bottom:0.85rem;">Choose which alerts appear in your Planova notification center.</p>
+    <div id="notif-prefs-grid" class="notif-prefs-grid">
+        <label class="choice-pill notif-pref-item"><input type="checkbox" name="deadline_reminders" checked> Upcoming Deadline Reminders</label>
+        <label class="choice-pill notif-pref-item"><input type="checkbox" name="overdue_alerts" checked> Overdue Task Alerts</label>
+        <label class="choice-pill notif-pref-item"><input type="checkbox" name="task_completions" checked> Task Completions</label>
+        <label class="choice-pill notif-pref-item"><input type="checkbox" name="milestones" checked> Productivity Milestones</label>
+        <label class="choice-pill notif-pref-item"><input type="checkbox" name="connections" checked> Connection &amp; Friend Updates</label>
+        <label class="choice-pill notif-pref-item"><input type="checkbox" name="birthdays" checked> Birthday Reminders</label>
+    </div>
+</section>
+
+<!-- My Connections Summary on Profile -->
+<section class="panel" id="profile-connections-section">
+    <div class="panel-header-row">
+        <div class="notif-header-title-group">
+            <h2 class="panel-title">My Connections</h2>
+            <span id="profile-connections-count" class="badge conn-badge-connected">0</span>
+        </div>
+        <a href="/connections" class="panel-link">Find People &amp; Manage Connections &rarr;</a>
+    </div>
+    <div id="profile-connections-list" class="conn-grid"></div>
+    <p id="profile-connections-empty" class="empty-state" style="display:none;">No connections yet. Visit People &amp; Connections to connect with others.</p>
+</section>
+
+<!-- Danger Zone -->
+<section class="panel danger-zone-panel">
+    <div class="danger-zone-row">
+        <div>
+            <h2 class="panel-title danger-title">Danger Zone</h2>
+            <p class="subtitle">Permanently delete your Planova account and remove your personal data.</p>
+        </div>
+        <button type="button" id="delete-account-btn" class="btn-danger">Delete My Account</button>
+    </div>
+</section>
+
+<!-- Delete Account Confirmation Modal -->
+<div id="delete-account-modal" class="modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title" aria-describedby="delete-modal-message">
+    <div class="modal-card modal-danger-card">
+        <div class="modal-header">
+            <div class="modal-title-with-icon">
+                <span class="modal-warn-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                        <line x1="12" y1="9" x2="12" y2="13"/>
+                        <line x1="12" y1="17" x2="12.01" y2="17"/>
+                    </svg>
+                </span>
+                <h2 id="delete-modal-title">Delete Your Account?</h2>
+            </div>
+            <button type="button" id="close-delete-modal-btn" class="icon-btn" aria-label="Close">&times;</button>
+        </div>
+
+        <p id="delete-modal-message" class="modal-desc">
+            Are you sure you want to delete your Planova account? This action cannot be undone. Your account and associated personal data may be permanently deleted according to the application's data-retention policy.
+        </p>
+
+        <form id="delete-account-form" class="modal-form" novalidate>
+            <label for="delete-confirm-password">Confirm Password *</label>
+            <input id="delete-confirm-password" type="password" name="password" placeholder="Enter your current password" required autocomplete="current-password">
+            <p id="delete-modal-error" class="field-error" style="display:none;" role="alert"></p>
+
+            <div class="modal-actions">
+                <button type="button" id="cancel-delete-modal-btn" class="btn-secondary">Cancel</button>
+                <button type="submit" id="confirm-delete-account-btn" class="btn-danger">Yes, Delete My Account</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Account Deleted Success Popup Modal -->
+<div id="account-deleted-modal" class="modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="deleted-success-title">
+    <div class="modal-card modal-success-card">
+        <div class="modal-title-with-icon" style="margin-bottom:0.75rem;">
+            <span class="modal-success-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                    <polyline points="22 4 12 14.01 9 11.01"/>
+                </svg>
+            </span>
+            <h2 id="deleted-success-title">Account Deleted</h2>
+        </div>
+        <p id="deleted-success-message" class="modal-desc">
+            Your Planova account has been successfully deleted. Thank you for being part of Planova.
+        </p>
+        <div class="modal-actions" style="margin-top:1rem;">
+            <a href="/api/auth/login" id="deleted-redirect-btn" class="btn-primary">Continue to Sign In</a>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/profile.js') }}"></script>
+{% endblock %}
