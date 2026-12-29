@@ -84,16 +84,16 @@ Planova---Task-Planner-main/
 │   ├── models.py                # SQLAlchemy ORM models & indexes
 │   ├── validators.py            # Input sanitization & validation helpers
 │   ├── requirements.txt         # Pinned Python dependencies
-│   ├── routes/                  # auth, dashboard, tasks, calendar, notifications, feedback, profile, admin
-│   └── services/                # auth, task, calendar, notification, feedback, profile services
+│   ├── routes/                  # auth, dashboard, tasks, scheduler, collabspace, calendar, connections, notifications, feedback, profile, admin
+│   └── services/                # auth, task, scheduler, collabspace, connection, calendar, notification, broadcast, feedback, profile, admin, photo services
 ├── frontend/
 │   ├── static/
-│   │   ├── css/style.css        # Responsive dark-themed UI styles
+│   │   ├── css/                 # style, navigation, scrollbars, scheduler, collabspace, admin
 │   │   ├── img/                 # planova-logo.svg & avatars/avatar-01..15.svg
-│   │   └── js/                  # notifications, dashboard, tasks, calendar, feedback, profile, admin_analytics
-│   └── templates/               # base, login, dashboard, tasks, calendar, feedback, profile, admin_feedback, error
-├── migrations/versions/         # Non-destructive Alembic schema migrations
-├── tests/                       # 30 automated tests across 6 test modules
+│   │   └── js/                  # theme, date-format, notifications, dashboard, tasks, scheduler, collabspace_*, calendar, connections, feedback, profile, admin_*
+│   └── templates/               # base, login, dashboard, tasks, scheduler, calendar, connections, feedback, profile, error, collabspace/*, admin/*
+├── migrations/versions/         # Non-destructive Alembic schema migrations (17 revisions)
+├── tests/                       # 76 automated tests across 17 test modules
 ├── .env.example                 # Safe environment variable template
 ├── .vercelignore                # Excludes venv, .env, instance/, tests/ from Vercel bundle
 ├── requirements.txt             # Points to backend/requirements.txt
@@ -169,7 +169,7 @@ flask revoke-admin <username>
 | **Profile** | `GET/PATCH/DELETE /api/profile/` |
 | **Admin** | `GET /admin`, `GET /admin/feedback`, `GET /api/admin/feedback/analytics`, `GET /api/admin/overview`, `GET /api/admin/users`, `GET /api/admin/users/<id>`, `POST /api/admin/users/<id>/suspend`, `POST /api/admin/users/<id>/reactivate`, `PATCH /api/admin/users/<id>/role`, `GET /api/admin/analytics/platform`, `GET /api/admin/analytics/features`, `GET /api/admin/analytics/collabspace`, `GET /api/admin/analytics/productivity`, `GET /api/admin/moderation/reports`, `POST /api/admin/moderation/reports/<id>/resolve`, `GET/POST /api/admin/notifications/broadcasts`, `GET /api/admin/notifications/broadcasts/<id>`, `POST /api/admin/notifications/broadcasts/<id>/cancel`, `GET /api/admin/monitoring`, `GET /api/admin/audit-logs` |
 
-**Core Tables (`backend/models.py`):** `users` (with `is_admin`, `date_of_birth`, `avatar`, `theme`, `notification_prefs`), `tasks` (with `recurrence_*` columns), `routines` (weekly/monthly recurring routines & meal plans), `routine_occurrences` (unique per `(routine_id, scheduled_date)` with `Pending`/`Completed`/`Skipped`), `calendar_events`, `birthday_reminders`, `notifications` (`dedupe_key` unique per user), `feedback`, `connections`, `connection_requests`, `goals`, `notes`, `focus_sessions`.
+**Core Tables (`backend/models.py`):** `users` (with `is_admin`, `is_suspended`, `last_login_at`, `last_active_at`, `date_of_birth`, `avatar`, `theme`, `notification_prefs`), `tasks` (`recurrence_*` columns), `routines`, `routine_occurrences`, `collab_spaces`, `collab_space_memberships`, `collab_space_join_requests`, `collab_space_posts`, `collab_post_acknowledgements`, `collab_post_comments`, `collab_space_files`, `collab_space_polls`, `collab_poll_options`, `collab_poll_votes`, `collab_projects`, `collab_shared_tasks`, `collab_personal_task_links`, `collab_space_reports`, `collab_space_activities`, `calendar_events`, `birthday_reminders`, `notifications` (`dedupe_key` unique per user), `notification_broadcasts`, `admin_audit_logs`, `analytics_events`, `feedback`, `connections`, `connection_requests`, `goals`, `notes`, `focus_sessions`.
 
 </details>
 
@@ -192,7 +192,7 @@ ruff check --no-cache api backend tests
 
 [vercel.json](vercel.json) serves `frontend/static/**` via `@vercel/static` (with `/favicon.ico` and cache headers) and routes all dynamic routes to [api/index.py](api/index.py) via `@vercel/python`.
 
-1. **Provision PostgreSQL** (Neon, Supabase, etc.) — Vercel's serverless filesystem is read-only/ephemeral, so SQLite cannot persist in production (`backend/__init__.py` blocks SQLite if `VERCEL=1`).
+1. **Provision PostgreSQL** (Neon, Supabase, etc.) — Vercel's serverless filesystem is read-only/ephemeral, so SQLite cannot persist in production (`backend/__init__.py` blocks SQLite if `VERCEL=1`). *(Note: CollabSpace file uploads are stored locally under `instance/collabspace_uploads/`, so persistent production file sharing on serverless hosts requires external object storage.)*
 2. **Set Vercel Environment Variables:** `SECRET_KEY`, `DATABASE_URL` (`postgresql://...?sslmode=require`), `FLASK_ENV=production`, `SESSION_COOKIE_SECURE=1`.
 3. **Run Production Migrations:**
    ```bash
@@ -219,9 +219,6 @@ ruff check --no-cache api backend tests
   <p>
     <a href="mailto:deeprajgp25@gmail.com">
       <img src="https://img.shields.io/badge/Gmail-deeprajgp25%40gmail.com-EA4335?style=for-the-badge&logo=gmail&logoColor=white" alt="Gmail" />
-    </a>
-    <a href="https://github.com/DeepRajG25">
-      <img src="https://img.shields.io/badge/GitHub-DeepRajG25-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub" />
     </a>
     <a href="https://www.linkedin.com/in/deep-raj-gupta/">
       <img src="https://img.shields.io/badge/LinkedIn-Deep%20Raj%20Gupta-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn" />

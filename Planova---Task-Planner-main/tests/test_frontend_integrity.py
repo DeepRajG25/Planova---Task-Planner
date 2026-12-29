@@ -166,7 +166,7 @@ class FrontendAndIntegrityTestCase(unittest.TestCase):
             # Footer displays ownership & contact links
             self.assertIn(b'Deep Raj Gupta', resp.data)
             self.assertIn(b'deeprajgp25@gmail.com', resp.data)
-            self.assertIn(b'https://github.com/DeepRajG25', resp.data)
+            self.assertNotIn(b'https://github.com/DeepRajG25', resp.data)
             self.assertIn(b'https://www.linkedin.com/in/deep-raj-gupta/', resp.data)
 
         # Verify feedback page has EXACTLY 3 individual rating criteria + Overall Experience
