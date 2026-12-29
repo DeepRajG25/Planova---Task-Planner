@@ -44,29 +44,34 @@ class ThemeDashboardFeedbackAndDeadlineTestCase(unittest.TestCase):
         self.assertEqual(login.status_code, 200)
         return login.get_json()
 
-    def test_original_light_theme_is_consistent_even_with_legacy_dark_preference(self):
+    def test_theme_toggle_persists_light_and_dark_preferences(self):
         self.assertEqual(self.register_and_login(is_admin=True)['theme'], 'light')
         with self.app.app_context():
             user = User.query.filter_by(username='u1').one()
             self.assertEqual(user.theme, 'light')
-            # Existing accounts may have saved the old dark default.
             user.theme = 'dark'
             db.session.commit()
 
         pages = ('/', '/tasks', '/calendar', '/connections', '/feedback', '/profile', '/admin/feedback')
         for path in pages:
             html = self.client.get(path).get_data(as_text=True)
-            self.assertIn('data-theme="light"', html)
-            self.assertNotIn('id="theme-toggle-btn"', html)
+            self.assertIn('data-theme="dark"', html)
+            self.assertIn('id="theme-toggle-btn"', html)
 
-        for theme in ('neon', 'dark'):
-            self.assertEqual(self.client.patch('/api/profile/', json={'theme': theme}).status_code, 400)
-        updated = self.client.patch('/api/profile/', json={'theme': 'light'})
-        self.assertEqual(updated.status_code, 200)
-        self.assertEqual(updated.get_json()['user']['theme'], 'light')
+        self.assertEqual(self.client.patch('/api/profile/', json={'theme': 'neon'}).status_code, 400)
+        updated_dark = self.client.patch('/api/profile/', json={'theme': 'dark'})
+        self.assertEqual(updated_dark.status_code, 200)
+        self.assertEqual(updated_dark.get_json()['user']['theme'], 'dark')
+
+        updated_light = self.client.patch('/api/profile/', json={'theme': 'light'})
+        self.assertEqual(updated_light.status_code, 200)
+        self.assertEqual(updated_light.get_json()['user']['theme'], 'light')
 
         self.client.get('/api/auth/logout')
-        self.assertIn('data-theme="light"', self.client.get('/api/auth/login').get_data(as_text=True))
+        login_html = self.client.get('/api/auth/login').get_data(as_text=True)
+        self.assertIn('data-theme="light"', login_html)
+        self.assertIn('id="theme-toggle-btn"', login_html)
+
         relogin = self.client.post('/api/auth/login', json={'username': 'u1', 'password': 'secret'})
         self.assertEqual(relogin.status_code, 200)
         self.assertEqual(relogin.get_json()['theme'], 'light')

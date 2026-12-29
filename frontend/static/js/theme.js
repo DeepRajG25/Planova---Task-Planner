@@ -6,6 +6,9 @@
  * - Emits 'planova:themechange' so Chart.js widgets adapt colors without reload
  */
 (function () {
+    const scriptEl = document.currentScript;
+    const isAuthenticated = scriptEl ? scriptEl.getAttribute('data-authenticated') === '1' : true;
+
     document.addEventListener('DOMContentLoaded', () => {
         const btn = document.getElementById('theme-toggle-btn');
         if (!btn) return;
@@ -17,6 +20,10 @@
             const nextTheme = current === 'light' ? 'dark' : 'light';
             applyTheme(nextTheme);
             syncButtonState(btn, nextTheme);
+
+            if (!isAuthenticated) {
+                return;
+            }
 
             try {
                 const resp = await fetch('/api/profile/', {

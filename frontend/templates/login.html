@@ -4,13 +4,45 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Planova – Sign In</title>
-    <script>try { localStorage.setItem("planova-theme", "light"); } catch (e) {}</script>
+    <script>
+        (function () {
+            try {
+                var savedTheme = localStorage.getItem('planova-theme');
+                if (savedTheme === 'dark' || savedTheme === 'light') {
+                    document.documentElement.setAttribute('data-theme', savedTheme);
+                }
+            } catch (e) {}
+        })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/planova-logo.svg') }}">
     <link href="https://fonts.googleapis.com/css2?family=Afacad+Flux:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@400;500;600&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/scrollbars.css') }}">
 </head>
 <body class="login-page">
+    <button
+        type="button"
+        id="theme-toggle-btn"
+        class="theme-toggle-btn login-theme-toggle"
+        aria-label="Switch to dark mode"
+        aria-pressed="false"
+        title="Switch to dark mode"
+    >
+        <svg class="theme-icon-moon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+        <svg class="theme-icon-sun" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"/>
+            <line x1="12" y1="1" x2="12" y2="3"/>
+            <line x1="12" y1="21" x2="12" y2="23"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="1" y1="12" x2="3" y2="12"/>
+            <line x1="21" y1="12" x2="23" y2="12"/>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+        </svg>
+    </button>
     <div class="login-card">
         <div class="brand-header">
             <img src="{{ url_for('static', filename='img/planova-logo.svg') }}" alt="Planova Logo" class="auth-logo">
@@ -99,7 +131,7 @@
                 });
                 const data = await resp.json();
                 if (resp.ok) {
-                    try { localStorage.setItem('planova-theme', 'light'); } catch (err) {}
+                    try { localStorage.setItem('planova-theme', data.theme === 'dark' ? 'dark' : 'light'); } catch (err) {}
                     window.location.assign('/');
                     return;
                 }
@@ -146,5 +178,6 @@
             }
         });
     </script>
+    <script src="{{ url_for('static', filename='js/theme.js') }}" data-authenticated="0"></script>
 </body>
 </html>

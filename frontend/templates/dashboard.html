@@ -1,9 +1,20 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="{{ g.current_user.theme if g.current_user and g.current_user.theme in ('light', 'dark') else 'light' }}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Planova — Dashboard (Light Mode)</title>
+  <title>Planova — Dashboard</title>
+  <script>
+    (function () {
+      try {
+        var serverTheme = document.documentElement.getAttribute('data-theme');
+        var savedTheme = localStorage.getItem('planova-theme');
+        var theme = serverTheme === 'dark' || serverTheme === 'light' ? serverTheme : (savedTheme === 'dark' ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('planova-theme', theme);
+      } catch (e) {}
+    })();
+  </script>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/planova-logo.svg') }}">
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
@@ -180,17 +191,70 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     }
     .toast-hide { opacity: 0; transform: translateY(8px); }
     #mobile-drawer-nav[hidden] { display: none; }
-    .theme-toggle-btn { width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#7b2cbf;background:#eff2f9;box-shadow:-5px -5px 10px #fafbff,5px 5px 10px rgb(22 27 29 / 23%); }
+    :root {
+      --primary-button-gradient: linear-gradient(110deg, #4F46E5 0%, #7C3AED 52%, #2563EB 100%);
+      --primary-button-shadow: 0 4px 14px rgba(79, 70, 229, 0.28);
+      --primary-button-shadow-hover: 0 6px 18px rgba(79, 70, 229, 0.36);
+    }
+    .theme-toggle-btn { width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#7b2cbf;background:#eff2f9;border:1px solid rgba(34,50,62,0.08);box-shadow:-5px -5px 10px #fafbff,5px 5px 10px rgb(22 27 29 / 23%);transition:background 0.15s ease,color 0.15s ease,border-color 0.15s ease; }
+    .theme-toggle-btn:hover { background:#fafbff;color:#5b1fa6; }
+    .primary-gradient-btn,
+    .dash-manage-btn {
+      background: var(--primary-button-gradient);
+      color: #FFFFFF;
+      border: none;
+      box-shadow: var(--primary-button-shadow);
+      font-weight: 600;
+      transition: filter 200ms ease, box-shadow 200ms ease, transform 200ms ease;
+    }
+    .primary-gradient-btn:hover,
+    .dash-manage-btn:hover {
+      background: var(--primary-button-gradient);
+      color: #FFFFFF;
+      filter: brightness(1.08);
+      box-shadow: var(--primary-button-shadow-hover);
+      transform: translateY(-1px);
+    }
+    .primary-gradient-btn:active,
+    .dash-manage-btn:active {
+      transform: translateY(0);
+      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);
+    }
+    .primary-gradient-btn:focus-visible,
+    .dash-manage-btn:focus-visible {
+      outline: 3px solid #A78BFA;
+      outline-offset: 3px;
+    }
+    .primary-gradient-btn:disabled,
+    .dash-manage-btn:disabled {
+      filter: saturate(0.5);
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .dash-manage-btn .material-symbols-outlined { color: #FFFFFF; }
     [data-theme="dark"] .theme-icon-moon, [data-theme="light"] .theme-icon-sun { display:none; }
     [data-theme="dark"] { color-scheme:dark; }
     [data-theme="dark"] .bg-surface, [data-theme="dark"] .bg-surface-container { background:#111827; }
     [data-theme="dark"] .bg-surface-dim, [data-theme="dark"] .bg-surface-container-low { background:#0b1120; }
     [data-theme="dark"] .bg-surface-container-high { background:#1e293b; }
-    [data-theme="dark"] .text-on-surface { color:#f1f5f9; }
-    [data-theme="dark"] .text-on-surface-variant, [data-theme="dark"] .text-slate-ink { color:#cbd5e1; }
-    [data-theme="dark"] .text-accent-text { color:#c07af2; }
-    [data-theme="dark"] .neu-sm, [data-theme="dark"] .neu-md, [data-theme="dark"] .neu-lg, [data-theme="dark"] .theme-toggle-btn { box-shadow:-5px -5px 12px #1e293b,5px 5px 12px #090e18; }
-    [data-theme="dark"] .theme-toggle-btn { background:#111827;color:#c07af2; }
+    [data-theme="dark"] .text-on-surface, [data-theme="dark"] .text-black { color:#F9FAFB; }
+    [data-theme="dark"] .text-on-surface-variant, [data-theme="dark"] .text-slate-ink { color:#D1D5DB; }
+    [data-theme="dark"] .text-accent-text { color:#c084fc; }
+    [data-theme="dark"] .text-error { color:#f87171; }
+    [data-theme="dark"] .neu-sm, [data-theme="dark"] .neu-md, [data-theme="dark"] .neu-lg, [data-theme="dark"] .theme-toggle-btn { box-shadow:-5px -5px 12px rgba(30,41,59,0.65),5px 5px 14px rgba(2,6,23,0.7); }
+    [data-theme="dark"] .theme-toggle-btn { background:#1e293b;color:#facc15;border:1px solid #334155; }
+    [data-theme="dark"] .theme-toggle-btn:hover { background:#283548;color:#fde047;border-color:#475569; }
+    [data-theme="dark"] #notif-bell-btn { background:#1e293b;color:#F9FAFB;border:1px solid #334155; }
+    [data-theme="dark"] #notif-bell-btn:hover, [data-theme="dark"] #notif-bell-btn[aria-expanded="true"] { background:#283548;color:#c084fc;border-color:#475569; }
+    [data-theme="dark"] .dash-manage-btn { background: var(--primary-button-gradient); color: #FFFFFF; border: none; box-shadow: 0 4px 16px rgba(79, 70, 229, 0.34); }
+    [data-theme="dark"] .dash-manage-btn:hover { filter: brightness(1.08); box-shadow: 0 6px 20px rgba(79, 70, 229, 0.42); }
+    [data-theme="dark"] .dash-manage-btn .material-symbols-outlined { color: #FFFFFF; }
+    [data-theme="dark"] .dash-avatar-link img { border:1px solid #334155; }
+    [data-theme="dark"] .dash-avatar-link .bg-success { box-shadow:0 0 0 2px #111827; }
+    [data-theme="dark"] article[id$="-tasks"] { border:1px solid rgba(51,65,85,0.65); }
+    [data-theme="dark"] article[id$="-tasks"] .value { color:#F9FAFB;font-weight:700; }
+    .notif-badge { background:#dc2626;color:#ffffff;font-weight:700; }
     .dash-feedback-card { padding:20px;border-radius:20px;box-shadow:-5px -5px 12px #fafbff,5px 5px 12px rgb(22 27 29 / 18%); }
     .dash-feedback-banner,.dash-feedback-actions,.feedback-submit-row { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap; }
     .dash-feedback-title { font-size:20px;font-weight:600; }
@@ -203,6 +267,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     .dash-star-group { display:flex;gap:4px;align-items:center;flex-wrap:wrap; }
     .dash-feedback-card textarea { width:100%;border-radius:12px;margin:6px 0 12px; }
     [data-theme="dark"] .dash-feedback-card { box-shadow:-5px -5px 12px #1e293b,5px 5px 12px #090e18; }
+    .dmy-date-field { position:relative;display:inline-flex;align-items:center;width:100%;min-width:140px; }
+    .dmy-date-input { width:100%;padding-right:34px !important; }
+    .dmy-date-picker-btn { position:absolute;right:6px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:none;border-radius:6px;background:transparent;color:#50606e;cursor:pointer; }
+    .dmy-date-picker-btn:hover { color:#7b2cbf;background:rgba(123,44,191,0.1); }
+    [data-theme="dark"] .dmy-date-picker-btn { color:#cbd5e1; }
+    [data-theme="dark"] .dmy-date-picker-btn:hover { color:#c07af2;background:rgba(192,122,242,0.15); }
+    .dmy-native-date { position:absolute !important;right:0;top:0;width:1px !important;height:1px !important;opacity:0 !important;pointer-events:none !important;border:0 !important;padding:0 !important;margin:0 !important; }
   </style>
 </head>
 <body class="bg-surface-dim text-on-surface font-body antialiased">
@@ -228,7 +299,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <span class="rail-label">Tasks</span>
         </a>
 
-        <!-- 3. Calendar -->
+        <!-- 3. Scheduler -->
+        <a href="/scheduler" aria-label="Scheduler" class="rail-item neu-sm bg-surface text-on-surface-variant hover:text-accent-text w-10 h-10 rounded-full inline-flex items-center justify-center transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">event_repeat</span>
+          <span class="rail-label">Scheduler</span>
+        </a>
+
+        <!-- 4. Calendar -->
         <a href="/calendar" aria-label="Calendar" class="rail-item neu-sm bg-surface text-on-surface-variant hover:text-accent-text w-10 h-10 rounded-full inline-flex items-center justify-center transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
           <span class="material-symbols-outlined text-[19px]" aria-hidden="true">calendar_today</span>
           <span class="rail-label">Calendar</span>
@@ -236,6 +313,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
         <a href="/connections" aria-label="Connections" class="rail-item neu-sm bg-surface text-on-surface-variant hover:text-accent-text w-10 h-10 rounded-full inline-flex items-center justify-center">
           <span class="material-symbols-outlined text-[19px]" aria-hidden="true">group</span><span class="rail-label">Connections</span>
+        </a>
+        <a href="/collabspace" aria-label="CollabSpace" class="rail-item neu-sm bg-surface text-on-surface-variant hover:text-accent-text w-10 h-10 rounded-full inline-flex items-center justify-center">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">groups</span><span class="rail-label">CollabSpace</span>
         </a>
         <!-- 4. Feedback -->
         <a href="/feedback" aria-label="Feedback" class="rail-item neu-sm bg-surface text-on-surface-variant hover:text-accent-text w-10 h-10 rounded-full inline-flex items-center justify-center transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
@@ -249,13 +329,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <span class="rail-label">Profile</span>
         </a>
 
-        <!-- 6. Upcoming Deadlines -->
-        <a href="#focus-deadlines-section" aria-label="Upcoming Deadlines" class="rail-item neu-sm bg-surface text-on-surface-variant hover:text-accent-text w-10 h-10 rounded-full inline-flex items-center justify-center transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">schedule</span>
-          <span class="rail-label">Deadlines</span>
-        </a>
-
-        <!-- 7. Settings / Admin Analytics -->
+        <!-- 6. Settings / Admin Analytics -->
         <a href="{{ '/admin/feedback' if (g.current_user and g.current_user.is_admin) else '/profile' }}" aria-label="{{ 'Admin Analytics' if (g.current_user and g.current_user.is_admin) else 'Settings' }}" class="rail-item neu-sm bg-surface text-on-surface-variant hover:text-accent-text w-10 h-10 rounded-full inline-flex items-center justify-center transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
           <span class="material-symbols-outlined text-[19px]" aria-hidden="true">settings</span>
           <span class="rail-label">{{ 'Admin' if (g.current_user and g.current_user.is_admin) else 'Settings' }}</span>
@@ -283,10 +357,34 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
         <!-- Global Header Actions -->
         <div class="flex items-center gap-2.5 sm:gap-gutter-md">
-          <a href="/tasks" class="neu-sm bg-black text-white hover:bg-on-surface px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full font-label text-label-md sm:text-label-lg inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-            <span class="material-symbols-outlined text-[18px] text-vibe-purple" aria-hidden="true">add</span>
+          <a href="/tasks" class="dash-manage-btn primary-gradient-btn px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full font-label text-label-md sm:text-label-lg inline-flex items-center justify-center gap-1.5 sm:gap-2 focus-visible:outline-none">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
             <span>Manage Tasks</span>
           </a>
+          <!-- Dark / Light Mode Toggle -->
+          <button
+            type="button"
+            id="theme-toggle-btn"
+            class="theme-toggle-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            aria-label="Switch to dark mode"
+            aria-pressed="false"
+            title="Switch to dark mode"
+          >
+            <svg class="theme-icon-moon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+            <svg class="theme-icon-sun" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="5"/>
+              <line x1="12" y1="1" x2="12" y2="3"/>
+              <line x1="12" y1="21" x2="12" y2="23"/>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+              <line x1="1" y1="12" x2="3" y2="12"/>
+              <line x1="21" y1="12" x2="23" y2="12"/>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+            </svg>
+          </button>
           <!-- Notifications Bell + Dropdown -->
           <div class="notif-wrapper relative" id="notif-wrapper">
             <button
@@ -318,7 +416,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           </div>
 
           <!-- User Avatar with Online Indicator -->
-          <a href="/profile" class="relative inline-flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" aria-label="User Profile" title="Profile">
+          <a href="/profile" class="dash-avatar-link relative inline-flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" aria-label="User Profile" title="Profile">
             <img
               src="{{ g.current_user.avatar_url }}"
               alt="{{ (g.current_user.full_name or g.current_user.username) if g.current_user else 'User' }}"
@@ -337,10 +435,14 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         <a href="/tasks" class="px-3 py-2 rounded-DEFAULT bg-surface text-on-surface text-label-md flex items-center gap-2">
           <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bolt</span>Tasks
         </a>
+        <a href="/scheduler" class="px-3 py-2 rounded-DEFAULT bg-surface text-on-surface text-label-md flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">event_repeat</span>Scheduler
+        </a>
         <a href="/calendar" class="px-3 py-2 rounded-DEFAULT bg-surface text-on-surface text-label-md flex items-center gap-2">
           <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_today</span>Calendar
         </a>
         <a href="/connections" class="px-3 py-2 rounded-DEFAULT bg-surface text-on-surface text-label-md flex items-center gap-2"><span class="material-symbols-outlined" aria-hidden="true">group</span>Connections</a>
+        <a href="/collabspace" class="px-3 py-2 rounded-DEFAULT bg-surface text-on-surface text-label-md flex items-center gap-2"><span class="material-symbols-outlined" aria-hidden="true">groups</span>CollabSpace</a>
         <a href="/feedback" class="px-3 py-2 rounded-DEFAULT bg-surface text-on-surface text-label-md flex items-center gap-2">
           <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chat_bubble_outline</span>Feedback
         </a>
@@ -382,7 +484,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 <p class="font-label text-body-sm sm:text-label-lg text-on-surface-variant">Total Tasks</p>
                 <span class="material-symbols-outlined text-[19px] text-accent-text shrink-0" aria-hidden="true">trending_up</span>
               </div>
-              <span class="value font-display text-display-lg-mobile text-black tabular-nums leading-tight">0</span>
+              <span class="value font-display text-display-lg-mobile font-bold text-on-surface tabular-nums leading-tight">0</span>
               <span id="total-tasks-sub" class="sr-only">Ready to plan</span>
             </article>
 
@@ -392,7 +494,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 <p class="font-label text-body-sm sm:text-label-lg text-on-surface-variant">Completed</p>
                 <span class="material-symbols-outlined text-[19px] text-accent-text shrink-0" aria-hidden="true">check_circle</span>
               </div>
-              <span class="value font-display text-display-lg-mobile text-black tabular-nums leading-tight">0</span>
+              <span class="value font-display text-display-lg-mobile font-bold text-on-surface tabular-nums leading-tight">0</span>
               <span id="completed-tasks-sub" class="sr-only">0% rate</span>
             </article>
 
@@ -402,7 +504,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 <p class="font-label text-body-sm sm:text-label-lg text-on-surface-variant">Pending</p>
                 <span class="material-symbols-outlined text-[19px] text-accent-text shrink-0" aria-hidden="true">pending_actions</span>
               </div>
-              <span class="value font-display text-display-lg-mobile text-black tabular-nums leading-tight">0</span>
+              <span class="value font-display text-display-lg-mobile font-bold text-on-surface tabular-nums leading-tight">0</span>
               <span id="pending-tasks-sub" class="sr-only">0 active</span>
             </article>
 
@@ -412,7 +514,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 <p class="font-label text-body-sm sm:text-label-lg text-on-surface-variant">Overdue</p>
                 <span class="material-symbols-outlined text-[19px] text-error shrink-0" aria-hidden="true">event_busy</span>
               </div>
-              <span class="value font-display text-display-lg-mobile text-black tabular-nums leading-tight">0</span>
+              <span class="value font-display text-display-lg-mobile font-bold text-on-surface tabular-nums leading-tight">0</span>
               <span id="overdue-tasks-sub" class="sr-only">0 overdue</span>
             </article>
 
@@ -542,6 +644,21 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 </p>
               </article>
             </div>
+          </section>
+
+          <!-- Today's Routines & Meals (Scheduler integration) -->
+          <section id="dashboard-scheduler-section" class="neu-md bg-surface rounded-lg p-4 sm:p-5 flex flex-col gap-3" aria-labelledby="dash-scheduler-heading">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 id="dash-scheduler-heading" class="font-title text-title-md text-on-surface">Today's Routines &amp; Meals</h2>
+                <p id="dash-scheduler-summary" class="font-body text-body-sm text-on-surface-variant">Loading schedule...</p>
+              </div>
+              <a href="/scheduler" class="neu-sm bg-surface text-accent-text hover:text-accent px-3 py-1.5 rounded-full font-label text-label-md">Open Scheduler &rarr;</a>
+            </div>
+            <div class="w-full h-2 rounded-full bg-surface-dim overflow-hidden">
+              <div id="dash-scheduler-bar" class="h-full rounded-full bg-vibe-purple transition-all duration-300" style="width: 0%;"></div>
+            </div>
+            <ul id="dash-scheduler-list" class="grid grid-cols-1 md:grid-cols-2 gap-2"></ul>
           </section>
 
           <!-- 5. Footer -->
@@ -806,6 +923,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       };
     })();
   </script>
+  <script src="{{ url_for('static', filename='js/theme.js') }}" data-authenticated="{{ '1' if g.current_user else '0' }}"></script>
+  <script src="{{ url_for('static', filename='js/date-format.js') }}"></script>
   {% if g.current_user %}
   <script src="{{ url_for('static', filename='js/notifications.js') }}"></script>
   {% endif %}

@@ -48,15 +48,17 @@ def create_app(test_config: dict | None = None):
     from . import models  # noqa: F401
 
     # Register blueprints
-    from .routes import admin, auth, calendar, connections, dashboard, feedback, notifications, profile, tasks
+    from .routes import admin, auth, calendar, collabspace, connections, dashboard, feedback, notifications, profile, scheduler, tasks
     app.register_blueprint(dashboard.bp)
     app.register_blueprint(tasks.bp, url_prefix='/api/tasks')
     app.register_blueprint(auth.bp, url_prefix='/api/auth')
     app.register_blueprint(calendar.bp)
     app.register_blueprint(connections.bp)
+    app.register_blueprint(collabspace.bp)
     app.register_blueprint(notifications.bp, url_prefix='/api/notifications')
     app.register_blueprint(feedback.bp)
     app.register_blueprint(profile.bp)
+    app.register_blueprint(scheduler.bp)
     app.register_blueprint(admin.bp)
 
     # Centralized JSON & HTML error handlers
@@ -87,17 +89,48 @@ def create_app(test_config: dict | None = None):
     def health_check():
         return {'status': 'ok'}, 200
 
-    # CLI helpers for admin provisioning (no hardcoded credentials)
+    # CLI helpers for manual Super Admin provisioning (no hardcoded credentials)
     @app.cli.command('promote-admin')
     @click.argument('username')
     def promote_admin_cmd(username):
-        """Grant administrator privileges to an existing user."""
+        """Grant Super Admin privileges to an existing user."""
         user = models.User.query.filter_by(username=username).first()
         if not user:
             raise click.ClickException(f'User "{username}" not found.')
         user.is_admin = True
+        db.session.add(models.AdminAuditLog(
+            actor_id=None,
+            action='super_admin_assigned',
+            target_type='user',
+            target_id=user.id,
+            reason='Manual CLI promote-admin command',
+        ))
         db.session.commit()
-        click.echo(f'User "{username}" promoted to admin.')
+        click.echo(f'User "{username}" promoted to Super Admin.')
+
+    @app.cli.command('revoke-admin')
+    @click.argument('username')
+    def revoke_admin_cmd(username):
+        """Revoke Super Admin privileges from an existing user (prevents removing the last admin)."""
+        user = models.User.query.filter_by(username=username).first()
+        if not user:
+            raise click.ClickException(f'User "{username}" not found.')
+        if not user.is_admin:
+            click.echo(f'User "{username}" is not a Super Admin.')
+            return
+        admin_count = models.User.query.filter_by(is_admin=True).count()
+        if admin_count <= 1:
+            raise click.ClickException('Cannot revoke the last remaining Super Admin.')
+        user.is_admin = False
+        db.session.add(models.AdminAuditLog(
+            actor_id=None,
+            action='super_admin_revoked',
+            target_type='user',
+            target_id=user.id,
+            reason='Manual CLI revoke-admin command',
+        ))
+        db.session.commit()
+        click.echo(f'Super Admin privileges revoked from "{username}".')
 
     @app.cli.command('sync-notifications')
     def sync_notifications_cmd():

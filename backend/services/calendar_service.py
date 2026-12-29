@@ -220,6 +220,58 @@ def list_calendar_items(user_id: int, start_str: str | None, end_str: str | None
             if eff_start <= occ <= eff_end:
                 items.append(birthday_to_calendar_item(b, occ, user_today))
 
+    # Include active Scheduler routine and meal occurrences without duplicating Task rows
+    from ..models import Routine, RoutineOccurrence
+    from .scheduler_service import ensure_user_occurrences, occurrence_to_calendar_item
+
+    occ_start = range_start_date or (user_today - timedelta(days=30))
+    occ_end = range_end_date or (user_today + timedelta(days=90))
+    ensure_user_occurrences(user_id, window_start=occ_start, window_end=occ_end)
+    routine_occs = (
+        RoutineOccurrence.query.join(Routine, RoutineOccurrence.routine_id == Routine.id)
+        .filter(
+            RoutineOccurrence.user_id == user_id,
+            Routine.is_active.is_(True),
+            RoutineOccurrence.scheduled_date >= occ_start,
+            RoutineOccurrence.scheduled_date <= occ_end,
+        )
+        .order_by(RoutineOccurrence.scheduled_date.asc(), RoutineOccurrence.start_time.asc())
+        .all()
+    )
+    items.extend(occurrence_to_calendar_item(occ) for occ in routine_occs)
+
+    # Include shared task deadlines from CollabSpaces the user has joined (read-only, no duplicate Task rows)
+    from ..models import CollabSpace, CollabSpaceMembership, SharedTask
+    joined_ids = [
+        m.space_id for m in CollabSpaceMembership.query.filter_by(user_id=user_id).all()
+    ]
+    if joined_ids:
+        shared_q = SharedTask.query.filter(
+            SharedTask.space_id.in_(joined_ids),
+            SharedTask.due_date.isnot(None),
+            SharedTask.due_date >= occ_start,
+            SharedTask.due_date <= occ_end,
+            SharedTask.status != 'Cancelled',
+        )
+        space_names = {
+            s.id: s.name for s in CollabSpace.query.filter(CollabSpace.id.in_(joined_ids)).all()
+        }
+        for st in shared_q.all():
+            items.append({
+                'id': f'collab-task-{st.id}',
+                'source_id': st.id,
+                'space_id': st.space_id,
+                'source': 'event',
+                'title': f'[{space_names.get(st.space_id, "CollabSpace")}] {st.title}',
+                'description': st.description or '',
+                'start': f'{st.due_date.isoformat()}T09:00:00',
+                'end': f'{st.due_date.isoformat()}T09:30:00',
+                'category': 'CollabSpace',
+                'priority': st.priority,
+                'status': st.status,
+                'color': '#0e7490',
+            })
+
     items.sort(key=lambda x: x['start'])
     return items
 
@@ -262,8 +314,29 @@ def list_upcoming_items(user_id: int) -> list[dict]:
         occ, _ = next_birthday_occurrence(b.date_of_birth, user_today)
         items.append(birthday_to_calendar_item(b, occ, user_today))
 
+    # Include upcoming pending routine & meal occurrences (next 14 days)
+    from ..models import Routine, RoutineOccurrence
+    from .scheduler_service import ensure_user_occurrences, occurrence_to_calendar_item
+
+    upcoming_end = user_today + timedelta(days=14)
+    ensure_user_occurrences(user_id, window_start=user_today, window_end=upcoming_end)
+    upcoming_occs = (
+        RoutineOccurrence.query.join(Routine, RoutineOccurrence.routine_id == Routine.id)
+        .filter(
+            RoutineOccurrence.user_id == user_id,
+            Routine.is_active.is_(True),
+            RoutineOccurrence.scheduled_date >= user_today,
+            RoutineOccurrence.scheduled_date <= upcoming_end,
+            RoutineOccurrence.status == 'Pending',
+        )
+        .order_by(RoutineOccurrence.scheduled_date.asc(), RoutineOccurrence.start_time.asc())
+        .limit(8)
+        .all()
+    )
+    items.extend(occurrence_to_calendar_item(occ) for occ in upcoming_occs)
+
     items.sort(key=lambda x: x['start'])
-    return items[:12]
+    return items[:16]
 
 
 def list_birthdays(user_id: int) -> list[dict]:

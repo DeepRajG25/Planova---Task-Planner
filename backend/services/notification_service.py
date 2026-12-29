@@ -14,6 +14,9 @@ DEFAULT_NOTIFICATION_PREFS = {
     'milestones': True,
     'connections': True,
     'birthdays': True,
+    'routine_reminders': True,
+    'meal_reminders': True,
+    'collabspace_updates': True,
 }
 
 
@@ -406,13 +409,104 @@ def sync_birthday_notifications(user_id: int) -> int:
     return created_count
 
 
+def sync_routine_notifications(user_id: int) -> int:
+    """Generate deduplicated reminders for upcoming and missed routines/meals."""
+    from ..models import Routine, RoutineOccurrence
+    from .scheduler_service import ensure_user_occurrences
+
+    allow_routines = is_notification_enabled(user_id, 'routine_reminders')
+    allow_meals = is_notification_enabled(user_id, 'meal_reminders')
+    if not allow_routines and not allow_meals:
+        return 0
+
+    user_now = get_user_now(user_id)
+    user_today = user_now.date()
+    ensure_user_occurrences(user_id, window_start=user_today, window_end=user_today)
+
+    rows = (
+        RoutineOccurrence.query.join(Routine, RoutineOccurrence.routine_id == Routine.id)
+        .filter(
+            RoutineOccurrence.user_id == user_id,
+            Routine.is_active.is_(True),
+            Routine.reminder_enabled.is_(True),
+            RoutineOccurrence.scheduled_date == user_today,
+            RoutineOccurrence.status == 'Pending',
+        )
+        .all()
+    )
+    if not rows:
+        return 0
+
+    created_count = 0
+    for occ in rows:
+        routine = occ.routine
+        is_meal = routine.entry_type == 'meal'
+        if is_meal and not allow_meals:
+            continue
+        if not is_meal and not allow_routines:
+            continue
+
+        start_time_str = occ.start_time or routine.start_time
+        if not start_time_str:
+            continue
+        try:
+            hh, mm = start_time_str.split(':')
+            sched_dt = datetime.combine(occ.scheduled_date, time(int(hh), int(mm)))
+        except (ValueError, TypeError):
+            continue
+
+        minutes_until = (sched_dt - user_now).total_seconds() / 60.0
+        rem_mins = max(0, int(routine.reminder_minutes or 15))
+        title_label = occ.title_override or routine.title
+        link = f'/scheduler?routine={routine.id}'
+
+        if 0 <= minutes_until <= rem_mins:
+            dedupe = f'routine-{routine.id}-occ-{occ.id}-soon'
+            label_prefix = 'Meal reminder' if is_meal else 'Routine reminder'
+            notif = create_notification(
+                user_id=user_id,
+                title=f'{label_prefix}: {title_label}',
+                description=f'Scheduled at {start_time_str} today ({routine.category}).',
+                category='meal' if is_meal else 'routine',
+                link=link,
+                dedupe_key=dedupe,
+                commit=False,
+            )
+            if notif:
+                created_count += 1
+        elif minutes_until < -30:
+            dedupe = f'routine-{routine.id}-occ-{occ.id}-missed'
+            label_prefix = 'Missed meal' if is_meal else 'Missed routine'
+            notif = create_notification(
+                user_id=user_id,
+                title=f'{label_prefix}: {title_label}',
+                description=f'Was scheduled at {start_time_str} today and is still pending.',
+                category='meal' if is_meal else 'routine',
+                link=link,
+                dedupe_key=dedupe,
+                commit=False,
+            )
+            if notif:
+                created_count += 1
+
+    if created_count:
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            return 0
+    return created_count
+
+
 def run_scheduled_notification_sync() -> dict:
-    """Synchronize deadline and birthday notifications for all users (scheduler / cron entrypoint)."""
+    """Synchronize deadline, birthday, routine, and scheduled broadcast notifications."""
+    from .broadcast_service import dispatch_due_broadcasts
+    total_created = dispatch_due_broadcasts()
     user_ids = [row[0] for row in db.session.query(User.id).all()]
-    total_created = 0
     for uid in user_ids:
         total_created += sync_task_deadline_notifications(uid)
         total_created += sync_birthday_notifications(uid)
+        total_created += sync_routine_notifications(uid)
     return {
         'users_synced': len(user_ids),
         'created_notifications': total_created,
@@ -420,9 +514,12 @@ def run_scheduled_notification_sync() -> dict:
 
 
 def list_user_notifications(user_id: int, limit: int = 20) -> dict:
-    """Sync real task deadline & birthday alerts and return latest notifications + unread count."""
+    """Sync real task deadline, birthday, routine, and scheduled broadcast alerts."""
+    from .broadcast_service import dispatch_due_broadcasts
+    dispatch_due_broadcasts()
     sync_task_deadline_notifications(user_id)
     sync_birthday_notifications(user_id)
+    sync_routine_notifications(user_id)
     capped_limit = max(1, min(int(limit), 50))
     items = (
         Notification.query.filter_by(user_id=user_id)

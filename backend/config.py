@@ -61,5 +61,5 @@ class Config:
         if origin.strip()
     ]
 
-    # Request payload safety cap (5 MB to allow validated 2 MB profile image uploads)
-    MAX_CONTENT_LENGTH = int(os.getenv('MAX_CONTENT_LENGTH', 5 * 1024 * 1024))
+    # Request payload safety cap (10 MB to allow validated 5 MB CollabSpace uploads and 2 MB avatars)
+    MAX_CONTENT_LENGTH = int(os.getenv('MAX_CONTENT_LENGTH', 10 * 1024 * 1024))

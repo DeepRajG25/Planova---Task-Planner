@@ -177,8 +177,68 @@ function renderCurrentView(start, end) {
 function openCalendarItem(item) {
     if (item.source === 'event') openEventModal(item);
     else if (item.source === 'birthday') openBirthdayView(item);
+    else if (item.source === 'routine' || item.source === 'meal') openRoutinePreview(item);
     else openTaskPreview(item);
 }
+
+let activeCalRoutineOcc = null;
+
+function openRoutinePreview(item) {
+    activeCalRoutineOcc = item;
+    const modal = document.getElementById('cal-routine-modal');
+    if (!modal) return;
+    const icon = item.source === 'meal' ? '🍽' : '🔁';
+    document.getElementById('cal-routine-title').textContent = `${icon} ${item.title}`;
+    const timeLabel = item.start_time
+        ? (item.end_time ? `${item.start_time}–${item.end_time}` : item.start_time)
+        : 'Flexible time';
+    document.getElementById('cal-routine-meta').textContent =
+        `${item.scheduled_date || ''} · ${timeLabel} · ${item.category || ''} · Status: ${item.status || 'Pending'}`;
+    document.getElementById('cal-routine-desc').textContent =
+        item.notes || item.description || item.recurrence_summary || '';
+    const link = document.getElementById('cal-routine-open-link');
+    if (link) link.href = `/scheduler?routine=${item.routine_id}`;
+
+    const compBtn = document.getElementById('cal-routine-complete-btn');
+    const skipBtn = document.getElementById('cal-routine-skip-btn');
+    if (compBtn) compBtn.textContent = item.status === 'Completed' ? 'Mark Pending' : 'Mark Completed';
+    if (skipBtn) skipBtn.style.display = item.status === 'Skipped' ? 'none' : 'inline-flex';
+    modal.style.display = 'flex';
+}
+
+function closeRoutinePreview() {
+    const modal = document.getElementById('cal-routine-modal');
+    if (modal) modal.style.display = 'none';
+    activeCalRoutineOcc = null;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const closeBtn = document.getElementById('close-cal-routine-modal');
+    if (closeBtn) closeBtn.addEventListener('click', closeRoutinePreview);
+    const compBtn = document.getElementById('cal-routine-complete-btn');
+    if (compBtn) {
+        compBtn.addEventListener('click', async () => {
+            if (!activeCalRoutineOcc) return;
+            const action = activeCalRoutineOcc.status === 'Completed' ? 'reset' : 'complete';
+            const resp = await fetch(`/api/scheduler/occurrences/${activeCalRoutineOcc.source_id}/${action}`, { method: 'POST' });
+            if (resp.ok) {
+                closeRoutinePreview();
+                refreshCalendar();
+            }
+        });
+    }
+    const skipBtn = document.getElementById('cal-routine-skip-btn');
+    if (skipBtn) {
+        skipBtn.addEventListener('click', async () => {
+            if (!activeCalRoutineOcc) return;
+            const resp = await fetch(`/api/scheduler/occurrences/${activeCalRoutineOcc.source_id}/skip`, { method: 'POST' });
+            if (resp.ok) {
+                closeRoutinePreview();
+                refreshCalendar();
+            }
+        });
+    }
+});
 
 function renderMonthOrWeekGrid(container, start, end, isMonth) {
     const grid = document.createElement('div');
@@ -218,15 +278,23 @@ function renderMonthOrWeekGrid(container, start, end, isMonth) {
         itemsForDay(ymd).forEach(item => {
             const pill = document.createElement('button');
             pill.type = 'button';
-            const completedClass = (item.source === 'task' && item.status === 'Completed') ? ' cal-item-completed' : '';
+            const completedClass = ((item.source === 'task' || item.source === 'routine' || item.source === 'meal') && item.status === 'Completed') ? ' cal-item-completed' : '';
             const sourceClass = item.source === 'birthday'
                 ? 'cal-item-birthday'
-                : (item.source === 'task' ? 'cal-item-task' : 'cal-item-event');
+                : item.source === 'routine'
+                    ? 'cal-item-routine'
+                    : item.source === 'meal'
+                        ? 'cal-item-meal'
+                        : (item.source === 'task' ? 'cal-item-task' : 'cal-item-event');
             pill.className = `cal-item ${sourceClass}${completedClass}`;
             pill.style.borderLeftColor = item.color || '#1e3a8a';
 
             if (item.source === 'birthday') {
                 pill.textContent = `🎂 ${item.person_name || item.title}`;
+            } else if (item.source === 'routine') {
+                pill.textContent = `🔁 ${item.title}`;
+            } else if (item.source === 'meal') {
+                pill.textContent = `🍽 ${item.title}`;
             } else if (item.source === 'task') {
                 pill.textContent = `✓ ${item.title}`;
             } else {
@@ -277,12 +345,31 @@ function renderDayView(container, day) {
             li.className = `day-item-card${item.source === 'birthday' ? ' is-birthday' : ''}`;
             li.style.borderLeftColor = item.color || '#1e3a8a';
             const timeLabel = formatItemTime(item);
-            const displayTitle = item.source === 'birthday' ? `🎂 ${item.title}` : item.title;
-            const badgeText = item.source === 'birthday' ? 'Yearly Birthday' : (item.category || item.source);
+            const displayTitle = item.source === 'birthday'
+                ? `🎂 ${item.title}`
+                : item.source === 'routine'
+                    ? `🔁 ${item.title}`
+                    : item.source === 'meal'
+                        ? `🍽 ${item.title}`
+                        : item.title;
+            const badgeText = item.source === 'birthday'
+                ? 'Yearly Birthday'
+                : item.source === 'routine'
+                    ? `Routine · ${item.status || 'Pending'}`
+                    : item.source === 'meal'
+                        ? `${item.meal_type || 'Meal'} · ${item.status || 'Pending'}`
+                        : (item.category || item.source);
+            const badgeClass = item.source === 'birthday'
+                ? ' badge-birthday'
+                : item.source === 'routine'
+                    ? ' badge-routine'
+                    : item.source === 'meal'
+                        ? ' badge-meal'
+                        : '';
             li.innerHTML = `
                 <div class="day-item-main">
                     <strong>${escapeHtml(displayTitle)}</strong>
-                    <span class="badge${item.source === 'birthday' ? ' badge-birthday' : ''}">${escapeHtml(badgeText)}</span>
+                    <span class="badge${badgeClass}">${escapeHtml(badgeText)}</span>
                 </div>
                 <div class="day-item-sub">${escapeHtml(timeLabel)}</div>
                 ${item.description ? `<p class="task-desc">${escapeHtml(item.description)}</p>` : ''}
@@ -324,8 +411,15 @@ function renderUpcoming(items) {
                 <div class="upcoming-time">${escapeHtml(occDate)} &middot; <strong>${escapeHtml(daysText)}</strong></div>
             `;
         } else {
+            const prefix = item.source === 'task'
+                ? 'Task: '
+                : item.source === 'routine'
+                    ? '🔁 '
+                    : item.source === 'meal'
+                        ? '🍽 '
+                        : '';
             li.innerHTML = `
-                <div class="upcoming-title">${item.source === 'task' ? 'Task: ' : ''}${escapeHtml(item.title)}</div>
+                <div class="upcoming-title">${prefix}${escapeHtml(item.title)}</div>
                 <div class="upcoming-time">${escapeHtml(formatItemTime(item))}</div>
             `;
         }

@@ -69,8 +69,9 @@ class FrontendAndIntegrityTestCase(unittest.TestCase):
         self.assertIn('id="mobile-more-btn"', html)
         self.assertIn('aria-controls="mobile-drawer-nav"', html)
         self.assertIn('id="mobile-drawer-nav" hidden', html)
-        for label in ('Dashboard', 'Tasks', 'Calendar', 'Feedback', 'Profile', 'Deadlines', 'Admin', 'Logout'):
+        for label in ('Dashboard', 'Tasks', 'Calendar', 'Feedback', 'Profile', 'Admin', 'Logout'):
             self.assertIn(f'class="rail-label">{label}</span>', html)
+        self.assertNotIn('class="rail-label">Deadlines</span>', html)
 
     def test_hover_labels_share_dashboard_styles_on_every_page(self):
         self.login_as(is_admin=True)

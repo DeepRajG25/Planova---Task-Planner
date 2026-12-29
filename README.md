@@ -35,11 +35,14 @@
 | Module | What It Does |
 | :--- | :--- |
 | **📊 Smart Dashboard** | Live task counts, **Today's Focus** (top 5 urgency-ranked active tasks), **Upcoming Deadlines** (48h warning), **Priority Overview**, and a 7-day **Weekly Productivity** Chart.js bar chart. |
-| **✅ Task Manager** | Full CRUD, 4 priorities (`P1 Critical` → `P4 Low`), custom categories, date validation (`deadline >= start_date`), quick filter tabs, date-range filtering, search, and multi-mode sorting. |
-| **📅 Calendar Sync** | Month, Week, and Day views combining standalone `CalendarEvent` items, yearly recurring **Birthday Reminders** (`🎂`), and live task deadlines. |
-| **🔔 Notification Center** | Header bell & unread badge beside `Logout`, read/unread states, **Mark All as Read**, and deduplicated alerts for overdue/due-soon tasks and completion milestones. |
+| **✅ Task Manager** | Full CRUD, 4 priorities (`P1 Critical` → `P4 Low`), custom categories, recurring tasks (`Daily`, `Weekly`, `Monthly`), `DD/MM/YYYY` date inputs, date validation (`deadline >= start_date`), quick filter tabs, date-range filtering, search, and multi-mode sorting. |
+| **🔁 Scheduler & Meal Planner** | Reusable **Weekly Scheduler** (multiple weekdays in one routine, e.g. Mon/Wed/Fri), **Monthly Scheduler** (fixed day, last day, 1st–5th/last weekday, bi-monthly/custom intervals, leap-year safe), **Bulk Weekly Setup** with time-conflict detection, and a 7-day **Meal Planner** (`Breakfast`, `Lunch`, `Evening Snacks`, `Dinner`, `Custom Meal` with optional single-week overrides). Separate `Routine` & `RoutineOccurrence` tables (60–90 day idempotent rolling window) with Complete/Skip/Reset, Pause/Resume, and Edit future/series controls. |
+| **📅 Calendar Sync** | Month, Week, and Day views combining standalone `CalendarEvent` items, yearly recurring **Birthday Reminders** (`🎂`), live task deadlines, **Scheduler routines** (`🔁`), and **Meal schedules** (`🍽`) without duplicating Task records. |
+| **🔔 Notification Center** | Header bell & unread badge beside `Logout`, read/unread states, **Mark All as Read**, and deduplicated alerts for overdue/due-soon tasks, birthdays, completion milestones, and upcoming/missed routines & meals. |
+| **🤝 CollabSpace** | Unified community & team collaboration hub (`/collabspace`): create/discover spaces, approval-based join requests, roles (`owner`, `admin`, `moderator`, `member`), feed (`Assignment`, `Exam`, `Announcement`, `Event`, `Resource`, `Discussion`) with pinning, acknowledgements, one-level comments & replies, secure file sharing (stored outside `static/`, validated extensions/MIME/size, membership-gated downloads), anonymous polls, shared tasks (List & Kanban + optional **Add to My Tasks**), projects with progress tracking, moderation/reporting, and activity history. Preserves existing **Connections** intact. |
+| **🌓 Dark & Light Mode** | Header theme toggle (also on Sign In) with instant switching, `localStorage` persistence, and per-user backend persistence via `PATCH /api/profile/`. |
 | **💬 Feedback & Suggestions** | **Overall Experience** (1–5★) + **3 criteria** (**Ease of Use**, **Features**, **Performance**), multi-select likes/improvements, suggestions, `Yes/Maybe/No` recommendation, anonymous mode, and duplicate prevention. |
-| **📈 Admin Analytics** | Role-protected (`@admin_required`) dashboard with 5 summary cards, 4 Chart.js charts (star distribution, trends, top likes, top improvements), and paginated anonymous-safe comments. |
+| **📈 Admin Panel & Analytics** | Centralized Super Admin dashboard (`/admin`) extending existing **Feedback Analytics** (`/admin/feedback`): Overview KPIs (`DAU`, `WAU`, `MAU`, inactive/suspended users, DB health), User Management (search/filter/pagination, privacy-controlled usage counts, suspend/reactivate, role management with last-admin safeguard), Platform Analytics (growth, cohort retention), Feature Usage Analytics, CollabSpace Analytics, Productivity Insights (aggregate only — zero private titles/notes), centralized Reports & Moderation queue, **Notification Center** (platform-wide & targeted broadcasts, scheduled dispatch, live delivery/read counts), honest System Monitoring, and immutable Audit Logs. |
 | **👤 Profile & Avatars** | 15 illustrated SVG avatars (randomly assigned on signup, changeable anytime), profile updates with toast popups, and password-confirmed account deletion. |
 
 ---
@@ -51,7 +54,7 @@
 | **Backend** | Python `3.10+`, Flask `3.0.3`, Werkzeug `3.0.2`, `python-dotenv` `1.0.1` |
 | **Database & ORM** | Flask-SQLAlchemy `3.1.1`, Flask-Migrate `4.0.7` (Alembic), SQLite (dev), `psycopg2-binary` `2.9.13` (PostgreSQL prod) |
 | **Frontend** | HTML5, Jinja2, dark-themed CSS3, Vanilla JS (Fetch API), Chart.js (CDN) |
-| **Deployment & QA** | Vercel (`@vercel/python` + `@vercel/static`), Python `unittest` (30 tests), Ruff |
+| **Deployment & QA** | Vercel (`@vercel/python` + `@vercel/static`), Python `unittest` (76 tests across 17 modules), Ruff |
 
 ---
 
@@ -128,9 +131,10 @@ flask run --host 127.0.0.1 --port 5000
 
 Open **http://127.0.0.1:5000** in your browser.
 
-*(Optional)* Promote a registered user to admin:
+*(Optional)* Manually promote or revoke a Super Admin (prevents revoking the last remaining Super Admin):
 ```powershell
 flask promote-admin <username>
+flask revoke-admin <username>
 ```
 
 ---
@@ -157,13 +161,15 @@ flask promote-admin <username>
 | **Auth** | `POST /api/auth/register`, `POST /api/auth/login`, `GET/POST /api/auth/logout` |
 | **Health & Summary** | `GET /api/health`, `GET /summary` |
 | **Tasks** | `GET /api/tasks/categories`, `GET/POST /api/tasks/`, `PATCH/DELETE /api/tasks/<id>` |
+| **Scheduler** | `GET /scheduler`, `GET /api/scheduler/options`, `GET /api/scheduler/overview`, `GET/POST /api/scheduler/routines`, `GET/PATCH/DELETE /api/scheduler/routines/<id>`, `POST /api/scheduler/routines/<id>/pause`, `POST /api/scheduler/routines/<id>/resume`, `POST /api/scheduler/routines/bulk`, `GET /api/scheduler/occurrences`, `PATCH /api/scheduler/occurrences/<id>`, `POST /api/scheduler/occurrences/<id>/complete`, `POST /api/scheduler/occurrences/<id>/skip`, `POST /api/scheduler/occurrences/<id>/reset`, `GET /api/scheduler/meals/weekly` |
+| **CollabSpace** | `GET /collabspace`, `GET /collabspace/<id>`, `GET /api/collabspace/overview`, `GET /api/collabspace/discover`, `GET /api/collabspace/files`, `GET/POST /api/collabspace/spaces`, `GET/PATCH/DELETE /api/collabspace/spaces/<id>`, join requests, members & roles, posts/pin/acknowledge/comments, file upload/download/delete, polls/vote/close, projects, shared tasks & `add-to-my-tasks`, reports & moderation |
 | **Calendar** | `GET/POST /api/calendar/events`, `PATCH/DELETE /api/calendar/events/<id>`, `GET/POST /api/calendar/birthdays`, `PATCH/DELETE /api/calendar/birthdays/<id>`, `GET /api/calendar/upcoming` |
 | **Notifications** | `GET /api/notifications/`, `PATCH/POST /api/notifications/<id>/read`, `POST /api/notifications/mark-all-read` |
 | **Feedback** | `GET /api/feedback/options`, `POST /api/feedback/` |
 | **Profile** | `GET/PATCH/DELETE /api/profile/` |
-| **Admin** | `GET /admin/feedback`, `GET /api/admin/feedback/analytics?granularity=day\|week\|month&page=1` |
+| **Admin** | `GET /admin`, `GET /admin/feedback`, `GET /api/admin/feedback/analytics`, `GET /api/admin/overview`, `GET /api/admin/users`, `GET /api/admin/users/<id>`, `POST /api/admin/users/<id>/suspend`, `POST /api/admin/users/<id>/reactivate`, `PATCH /api/admin/users/<id>/role`, `GET /api/admin/analytics/platform`, `GET /api/admin/analytics/features`, `GET /api/admin/analytics/collabspace`, `GET /api/admin/analytics/productivity`, `GET /api/admin/moderation/reports`, `POST /api/admin/moderation/reports/<id>/resolve`, `GET/POST /api/admin/notifications/broadcasts`, `GET /api/admin/notifications/broadcasts/<id>`, `POST /api/admin/notifications/broadcasts/<id>/cancel`, `GET /api/admin/monitoring`, `GET /api/admin/audit-logs` |
 
-**Core Tables (`backend/models.py`):** `users` (with `is_admin`, `date_of_birth`, `avatar`), `tasks`, `calendar_events`, `birthday_reminders` (`reminder_days` JSON + yearly recurrence), `notifications` (`dedupe_key` unique per user), `feedback` (`user_id` nullable for true anonymity + `idempotency_key`), `goals`, `notes`, `focus_sessions`.
+**Core Tables (`backend/models.py`):** `users` (with `is_admin`, `date_of_birth`, `avatar`, `theme`, `notification_prefs`), `tasks` (with `recurrence_*` columns), `routines` (weekly/monthly recurring routines & meal plans), `routine_occurrences` (unique per `(routine_id, scheduled_date)` with `Pending`/`Completed`/`Skipped`), `calendar_events`, `birthday_reminders`, `notifications` (`dedupe_key` unique per user), `feedback`, `connections`, `connection_requests`, `goals`, `notes`, `focus_sessions`.
 
 </details>
 
@@ -172,7 +178,7 @@ flask promote-admin <username>
 ## 🧪 Testing
 
 ```powershell
-# Run full automated suite (35 tests across 6 modules)
+# Run full automated suite (76 tests across 17 modules)
 .\venv\Scripts\python.exe -m unittest discover -s tests -v
 
 # Syntax & lint verification

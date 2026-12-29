@@ -2,7 +2,7 @@ from functools import wraps
 from flask import Blueprint, g, jsonify, redirect, render_template, request, session, url_for
 from .. import db
 from ..errors import AppError, is_api_request
-from ..models import User
+from ..models import AnalyticsEvent, User, utcnow_naive
 from ..services.auth_service import authenticate_user, register_user
 
 bp = Blueprint('auth', __name__)
@@ -12,7 +12,12 @@ bp = Blueprint('auth', __name__)
 def load_current_user():
     user_id = session.get('user_id')
     if user_id:
-        g.current_user = db.session.get(User, user_id)
+        user = db.session.get(User, user_id)
+        if user and getattr(user, 'is_suspended', False):
+            session.clear()
+            g.current_user = None
+            return
+        g.current_user = user
     else:
         g.current_user = None
 
@@ -87,12 +92,20 @@ def login():
         password = request.form.get('password') or ''
 
     user = authenticate_user(username, password)
+    if getattr(user, 'is_suspended', False):
+        reason = user.suspended_reason or 'Contact an administrator for assistance.'
+        return jsonify({'error': f'Account suspended. {reason}'}), 403
+    now = utcnow_naive()
+    user.last_login_at = now
+    user.last_active_at = now
+    db.session.add(AnalyticsEvent(event_type='user_login', user_id=user.id, entity_type='user', entity_id=user.id, created_at=now))
+    db.session.commit()
     session.clear()
     session['user_id'] = user.id
     return jsonify({
         'message': 'Logged in',
         'full_name': user.full_name or user.username,
-        'theme': 'light',
+        'theme': user.theme if user.theme in ('light', 'dark') else 'light',
         'is_admin': bool(user.is_admin),
     }), 200
 

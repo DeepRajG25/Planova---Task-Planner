@@ -7,7 +7,23 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from werkzeug.security import check_password_hash
 from .. import db
 from ..errors import AppError
-from ..models import BirthdayReminder, CalendarEvent, Connection, ConnectionRequest, Feedback, FocusSession, Goal, Note, Notification, ProfilePhoto, Task, User, utcnow_naive
+from ..models import (
+    BirthdayReminder,
+    CalendarEvent,
+    Connection,
+    ConnectionRequest,
+    Feedback,
+    FocusSession,
+    Goal,
+    Note,
+    Notification,
+    ProfilePhoto,
+    Routine,
+    RoutineOccurrence,
+    Task,
+    User,
+    utcnow_naive,
+)
 from ..validators import sanitize_text, validate_email
 from .auth_service import VALID_AVATARS
 from .photo_service import normalize_photo
@@ -67,7 +83,7 @@ def profile_to_dict(user: User) -> dict:
         'avatar_url': user.avatar_url if has_custom else f'/static/img/avatars/{avatar_id}.svg',
         'has_custom_avatar': has_custom,
         'custom_avatar_filename': user.custom_avatar_filename if has_custom else None,
-        'theme': 'light',
+        'theme': user.theme if user.theme in ('light', 'dark') else 'light',
         'timezone': user.timezone or 'UTC',
         'is_admin': bool(user.is_admin),
         'created_at': user.created_at.isoformat() if user.created_at else None,
@@ -295,8 +311,8 @@ def update_profile(user_id: int, data: dict) -> dict:
 
         if 'theme' in data:
             new_theme = sanitize_text(data.get('theme'), max_length=20, allow_newlines=False).lower()
-            if new_theme != 'light':
-                raise AppError('Planova uses the light theme.', 400)
+            if new_theme not in ('light', 'dark'):
+                raise AppError('Theme must be either light or dark.', 400)
             if new_theme != user.theme:
                 user.theme = new_theme
                 changed_fields.append('theme')
@@ -375,6 +391,8 @@ def delete_account(user_id: int, data: dict) -> dict:
             (Connection.user_low_id == user.id) | (Connection.user_high_id == user.id)
         ).delete(synchronize_session=False)
         BirthdayReminder.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+        RoutineOccurrence.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+        Routine.query.filter_by(user_id=user.id).delete(synchronize_session=False)
         Task.query.filter_by(user_id=user.id).delete(synchronize_session=False)
         Goal.query.filter_by(user_id=user.id).delete(synchronize_session=False)
         Notification.query.filter_by(user_id=user.id).delete(synchronize_session=False)

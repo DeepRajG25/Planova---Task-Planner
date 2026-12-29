@@ -2,6 +2,7 @@
 {% block title %}Calendar – Planova{% endblock %}
 
 {% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/scheduler.css') }}">
 <div class="page-header">
     <div>
         <h1 class="welcome">Calendar &amp; Schedule</h1>
@@ -36,6 +37,8 @@
             <span class="badge priority-medium">P3 · Medium</span>
             <span class="badge priority-low">P4 · Low</span>
             <span class="badge badge-birthday">🎂 Birthday</span>
+            <span class="badge badge-routine">🔁 Routine</span>
+            <span class="badge badge-meal">🍽 Meal</span>
         </div>
 
         <div id="calendar-view"></div>
@@ -98,6 +101,25 @@
                 <button type="submit" class="btn-primary">Save Event</button>
             </div>
         </form>
+    </div>
+</div>
+
+<!-- Routine / Meal Occurrence Quick View Modal -->
+<div id="cal-routine-modal" class="modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="cal-routine-title">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h2 id="cal-routine-title">Routine</h2>
+            <button type="button" id="close-cal-routine-modal" class="icon-btn" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-form">
+            <p id="cal-routine-meta" class="subtitle"></p>
+            <p id="cal-routine-desc"></p>
+            <div class="modal-actions">
+                <a id="cal-routine-open-link" href="/scheduler" class="btn-secondary">Open in Scheduler</a>
+                <button type="button" id="cal-routine-skip-btn" class="btn-secondary">Skip</button>
+                <button type="button" id="cal-routine-complete-btn" class="btn-primary">Mark Completed</button>
+            </div>
+        </div>
     </div>
 </div>
 

@@ -152,6 +152,7 @@ async function fetchSummary() {
         renderPagedBottomLists();
         renderPriorityOverview(data.priority_distribution || {}, total);
         renderWeeklySection(data.productivity);
+        renderSchedulerWidget(data.scheduler || null);
     } catch (e) {
         if (requestId !== summaryRequestId) return;
         document.getElementById('weekly-pill-bars')?.replaceChildren();
@@ -391,6 +392,45 @@ async function saveDashTask(e) {
     } catch (err) {
         console.error('Failed to save task:', err);
     }
+}
+
+function renderSchedulerWidget(sched) {
+    const container = document.getElementById('dash-scheduler-list');
+    const summaryEl = document.getElementById('dash-scheduler-summary');
+    const barEl = document.getElementById('dash-scheduler-bar');
+    if (!container || !summaryEl) return;
+
+    if (!sched) {
+        summaryEl.textContent = 'No routines scheduled yet.';
+        container.innerHTML = '';
+        return;
+    }
+
+    const pct = Number(sched.weekly_completion_pct || 0);
+    summaryEl.textContent = `${sched.completed_this_week} of ${sched.total_this_week} completed this week (${pct}%) · ${sched.pending_this_week} pending`;
+    if (barEl) barEl.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+
+    const items = [...(sched.todays_routines || []), ...(sched.todays_meals || [])];
+    const display = items.length ? items.slice(0, 6) : (sched.upcoming_activities || []).slice(0, 5);
+
+    if (!display.length) {
+        container.innerHTML = '<li class="text-body-sm text-on-surface-variant">No routines or meals scheduled today. Use Scheduler to plan your week.</li>';
+        return;
+    }
+
+    container.innerHTML = display.map((item) => {
+        const icon = item.entry_type === 'meal' ? '🍽' : '🔁';
+        const timeText = item.start_time ? item.start_time : 'Anytime';
+        const statusColor = item.status === 'Completed' ? 'text-success' : 'text-on-surface-variant';
+        return `
+            <li class="neu-sm bg-surface rounded-DEFAULT px-3 py-2 flex items-center justify-between gap-2">
+                <a href="/scheduler?routine=${item.routine_id}" class="flex items-center gap-2 min-w-0 text-on-surface hover:text-accent-text">
+                    <span aria-hidden="true">${icon}</span>
+                    <span class="truncate font-medium">${escapeHtml(item.title)}</span>
+                </a>
+                <span class="text-label-md whitespace-nowrap ${statusColor}">${escapeHtml(timeText)} · ${escapeHtml(item.status)}</span>
+            </li>`;
+    }).join('');
 }
 
 function formatShortDate(iso) {

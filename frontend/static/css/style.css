@@ -19,6 +19,9 @@
     --warning: #914508;
     --star-empty: #8796a3;
     --star-active: #c77700;
+    --primary-button-gradient: linear-gradient(110deg, #4F46E5 0%, #7C3AED 52%, #2563EB 100%);
+    --primary-button-shadow: 0 4px 14px rgba(79, 70, 229, 0.28);
+    --primary-button-shadow-hover: 0 6px 18px rgba(79, 70, 229, 0.36);
     --raised-sm: -5px -5px 10px #fafbff, 5px 5px 10px rgb(22 27 29 / 23%);
     --raised-md: -10px -10px 20px #fafbff, 10px 10px 20px rgb(22 27 29 / 23%);
     --raised-lg: -20px -20px 40px #fafbff, 20px 20px 40px rgb(22 27 29 / 23%);
@@ -116,8 +119,8 @@ a:hover { text-decoration: underline; }
 .rail a:hover, .site-header a:hover { color: var(--primary); }
 .rail a[aria-current] { background: var(--accent); color: white; }
 .site-header { display: flex; gap: 16px; align-items: center; margin-bottom: 20px; }
-.site-header a.manage { margin-left: auto; padding: 0 20px; color: white; font-size: 14px; gap: 6px; }
-.manage svg { color: var(--accent); }
+.site-header a.manage { margin-left: auto; padding: 0 20px; color: #FFFFFF; font-size: 14px; gap: 6px; }
+.manage svg { color: #FFFFFF; }
 .user-avatar { position: relative; }
 .user-avatar img { border-radius: 50%; object-fit: cover; }
 .user-avatar::after {
@@ -162,6 +165,12 @@ a:hover { text-decoration: underline; }
     color: var(--primary);
     border-color: var(--primary);
 }
+.login-theme-toggle {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 50;
+}
 [data-theme="dark"] .theme-icon-moon { display: none; }
 [data-theme="light"] .theme-icon-sun { display: none; }
 
@@ -172,15 +181,21 @@ a:hover { text-decoration: underline; }
     background: rgba(255, 255, 255, 0.18);
 }
 [data-theme="light"] .theme-toggle-btn,
-[data-theme="light"] .notif-bell-btn,
+[data-theme="light"] .notif-bell-btn {
+    background: var(--surface);
+    color: var(--text-secondary);
+}
+[data-theme="light"] .theme-toggle-btn:hover,
+[data-theme="light"] .notif-bell-btn:hover,
+[data-theme="light"] .notif-bell-btn[aria-expanded="true"] {
+    background: var(--surface-2);
+    color: var(--primary);
+}
 [data-theme="light"] .logout-link {
     background: rgba(255, 255, 255, 0.12);
     border-color: rgba(255, 255, 255, 0.28);
     color: #fff;
 }
-[data-theme="light"] .theme-toggle-btn:hover,
-[data-theme="light"] .notif-bell-btn:hover,
-[data-theme="light"] .notif-bell-btn[aria-expanded="true"],
 [data-theme="light"] .logout-link:hover {
     background: rgba(255, 255, 255, 0.22);
     border-color: rgba(255, 255, 255, 0.55);
@@ -208,6 +223,56 @@ a:hover { text-decoration: underline; }
 [data-theme="light"] .cal-cell.is-today { background: #eff6ff; }
 [data-theme="light"] .priority-critical { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
 [data-theme="light"] .priority-high { background: #ffedd5; color: #9a3412; border-color: #fed7aa; }
+
+/* ---- DD/MM/YYYY Date Input Wrapper ---- */
+.dmy-date-field {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: 100%;
+    min-width: 140px;
+}
+.dmy-date-input {
+    width: 100%;
+    padding-right: 36px !important;
+}
+.dmy-date-picker-btn {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease;
+}
+.dmy-date-picker-btn:hover {
+    color: var(--primary);
+    background: rgba(123, 44, 191, 0.1);
+}
+[data-theme="dark"] .dmy-date-picker-btn:hover {
+    background: rgba(96, 165, 250, 0.14);
+}
+.dmy-native-date {
+    position: absolute !important;
+    right: 0;
+    top: 0;
+    width: 1px !important;
+    height: 1px !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
 [data-theme="light"] .priority-medium { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; }
 [data-theme="light"] .priority-low { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
 [data-theme="light"] .badge-category { background: #eff6ff; color: #1e3a8a; border-color: #bfdbfe; }
@@ -632,6 +697,51 @@ button, .btn-primary, .btn-secondary, .btn-danger {
 button:disabled { opacity: 0.55; cursor: not-allowed; }
 .btn-primary { background: var(--primary-strong); color: white; }
 .btn-primary:hover:not(:disabled) { background: var(--primary-hover); text-decoration: none; }
+
+/* Shared indigo-violet-blue gradient for primary CTA buttons (Manage Tasks & Add Task) */
+.primary-gradient-btn,
+.site-header a.manage.primary-gradient-btn,
+.btn-primary.primary-gradient-btn {
+    background: var(--primary-button-gradient);
+    color: #FFFFFF;
+    border: none;
+    box-shadow: var(--primary-button-shadow);
+    font-weight: 600;
+    transition: filter 200ms ease, box-shadow 200ms ease, transform 200ms ease;
+}
+.primary-gradient-btn svg,
+.site-header a.manage.primary-gradient-btn svg {
+    color: #FFFFFF;
+}
+.primary-gradient-btn:hover:not(:disabled),
+.site-header a.manage.primary-gradient-btn:hover,
+.btn-primary.primary-gradient-btn:hover:not(:disabled) {
+    background: var(--primary-button-gradient);
+    color: #FFFFFF;
+    filter: brightness(1.08);
+    box-shadow: var(--primary-button-shadow-hover);
+    transform: translateY(-1px);
+    text-decoration: none;
+}
+.primary-gradient-btn:active:not(:disabled),
+.site-header a.manage.primary-gradient-btn:active,
+.btn-primary.primary-gradient-btn:active:not(:disabled) {
+    transform: translateY(0);
+    box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);
+}
+.primary-gradient-btn:focus-visible,
+.site-header a.manage.primary-gradient-btn:focus-visible,
+.btn-primary.primary-gradient-btn:focus-visible {
+    outline: 3px solid #A78BFA;
+    outline-offset: 3px;
+}
+.primary-gradient-btn:disabled,
+.btn-primary.primary-gradient-btn:disabled {
+    filter: saturate(0.5);
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
 .btn-secondary {
     background: var(--surface);
     color: var(--text);

@@ -741,6 +741,11 @@ def get_dashboard_summary(user_id: int, range_key='7', start=None, end=None, *, 
         days.append(day.strftime('%a'))
         counts.append(cnt)
 
+    from .scheduler_service import get_scheduler_overview
+    from .collabspace_service import get_hub_overview as get_collab_overview
+    scheduler_summary = get_scheduler_overview(user_id)
+    collab_summary = get_collab_overview(user_id)
+
     return {
         'total_tasks': total,
         'completed_tasks': completed,
@@ -756,5 +761,12 @@ def get_dashboard_summary(user_id: int, range_key='7', start=None, end=None, *, 
             'labels': days,
             'data': counts,
             'total_completed_last_7_days': sum(counts),
+        },
+        'scheduler': scheduler_summary,
+        'collabspace': {
+            'joined_count': collab_summary['joined_count'],
+            'pending_join_requests': collab_summary['pending_join_requests'],
+            'assigned_tasks': collab_summary['assigned_tasks'][:5],
+            'recent_announcements': collab_summary['recent_announcements'][:4],
         },
     }
