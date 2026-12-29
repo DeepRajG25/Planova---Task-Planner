@@ -1,0 +1,322 @@
+{% extends "base.html" %}
+{% block title %}CollabSpace – Planova{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collabspace.css') }}">
+
+<div class="page-header">
+    <div>
+        <a href="/collabspace" class="cs-btn-sm" style="margin-bottom:6px;">&larr; All CollabSpaces</a>
+        <h1 class="welcome" id="cs-space-name">Loading space...</h1>
+        <p class="subtitle" id="cs-space-desc"></p>
+        <div class="cs-meta" id="cs-space-meta" style="margin-top:6px;"></div>
+    </div>
+    <div class="cs-hero-actions">
+        <button type="button" id="cs-new-post-btn" class="btn-primary">+ New Post</button>
+        <button type="button" id="cs-leave-space-btn" class="btn-secondary" style="display:none;">Leave Space</button>
+    </div>
+</div>
+
+<section class="panel" id="cs-space-shell">
+    <div class="cs-tabs" role="tablist" aria-label="Space views">
+        <button type="button" class="cs-tab active" data-sp-tab="overview">Overview</button>
+        <button type="button" class="cs-tab" data-sp-tab="feed">Feed</button>
+        <button type="button" class="cs-tab" data-sp-tab="tasks">Tasks</button>
+        <button type="button" class="cs-tab" data-sp-tab="projects">Projects</button>
+        <button type="button" class="cs-tab" data-sp-tab="files">Files</button>
+        <button type="button" class="cs-tab" data-sp-tab="polls">Polls</button>
+        <button type="button" class="cs-tab" data-sp-tab="members">Members</button>
+        <button type="button" class="cs-tab" data-sp-tab="moderation" id="sp-tab-moderation" hidden>Moderation</button>
+        <button type="button" class="cs-tab" data-sp-tab="settings" id="sp-tab-settings" hidden>Settings</button>
+    </div>
+
+    <!-- Overview -->
+    <div id="sp-panel-overview">
+        <div class="cs-two-col">
+            <div>
+                <h2 class="panel-title" style="margin-bottom:10px;">Pinned &amp; Recent Posts</h2>
+                <div id="sp-ov-posts"></div>
+            </div>
+            <div>
+                <h2 class="panel-title" style="margin-bottom:10px;">Active Projects</h2>
+                <ul class="cs-list" id="sp-ov-projects"></ul>
+                <h2 class="panel-title" style="margin:16px 0 10px;">Pending Shared Tasks</h2>
+                <ul class="cs-list" id="sp-ov-tasks"></ul>
+                <h2 class="panel-title" style="margin:16px 0 10px;">Recent Activity</h2>
+                <ul class="cs-list" id="sp-ov-activity"></ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Feed -->
+    <div id="sp-panel-feed" hidden>
+        <div class="cs-toolbar">
+            <input type="search" id="sp-feed-search" placeholder="Search posts...">
+            <select id="sp-feed-category" aria-label="Filter posts by category">
+                <option value="">All Post Types</option>
+                {% for pc in options.post_categories %}
+                <option value="{{ pc }}">{{ pc }}</option>
+                {% endfor %}
+            </select>
+            <button type="button" id="sp-feed-filter-btn" class="btn-secondary btn-sm">Filter</button>
+        </div>
+        <div id="sp-feed-list"></div>
+    </div>
+
+    <!-- Shared Tasks -->
+    <div id="sp-panel-tasks" hidden>
+        <div class="cs-toolbar" style="justify-content:space-between;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <select id="sp-task-status-filter">
+                    <option value="">All Statuses</option>
+                    {% for st in options.task_statuses %}
+                    <option value="{{ st }}">{{ st }}</option>
+                    {% endfor %}
+                </select>
+                <select id="sp-task-priority-filter">
+                    <option value="">All Priorities</option>
+                    {% for pr in options.task_priorities %}
+                    <option value="{{ pr }}">{{ pr }}</option>
+                    {% endfor %}
+                </select>
+                <select id="sp-task-view-mode" aria-label="Task view mode">
+                    <option value="list">List View</option>
+                    <option value="kanban">Kanban Board</option>
+                </select>
+            </div>
+            <button type="button" id="sp-new-task-btn" class="btn-primary btn-sm">+ Add Shared Task</button>
+        </div>
+        <div id="sp-tasks-container"></div>
+    </div>
+
+    <!-- Projects -->
+    <div id="sp-panel-projects" hidden>
+        <div class="cs-toolbar" style="justify-content:space-between;">
+            <h2 class="panel-title">Projects inside this Space</h2>
+            <button type="button" id="sp-new-project-btn" class="btn-primary btn-sm">+ Create Project</button>
+        </div>
+        <div id="sp-projects-grid" class="cs-grid"></div>
+    </div>
+
+    <!-- Files -->
+    <div id="sp-panel-files" hidden>
+        <form id="sp-file-upload-form" class="cs-toolbar" style="background:var(--bg);padding:12px;border-radius:12px;">
+            <input type="file" id="sp-file-input" required>
+            <button type="submit" class="btn-primary btn-sm">Upload File</button>
+            <span class="cs-meta">Max {{ options.max_file_mb }} MB · {{ options.allowed_extensions | join(', ') }}</span>
+        </form>
+        <div class="cs-toolbar">
+            <input type="search" id="sp-file-search" placeholder="Search files...">
+            <button type="button" id="sp-file-search-btn" class="btn-secondary btn-sm">Search</button>
+        </div>
+        <ul class="cs-list" id="sp-files-list"></ul>
+    </div>
+
+    <!-- Polls -->
+    <div id="sp-panel-polls" hidden>
+        <div class="cs-toolbar" style="justify-content:space-between;">
+            <h2 class="panel-title">Polls (Anonymous Voting)</h2>
+            <button type="button" id="sp-new-poll-btn" class="btn-primary btn-sm">+ Create Poll</button>
+        </div>
+        <div id="sp-polls-list" class="cs-grid"></div>
+    </div>
+
+    <!-- Members -->
+    <div id="sp-panel-members" hidden>
+        <div id="sp-pending-requests-wrap" style="margin-bottom:18px;display:none;">
+            <h2 class="panel-title" style="margin-bottom:10px;">Pending Join Requests</h2>
+            <ul class="cs-list" id="sp-requests-list"></ul>
+        </div>
+        <div id="sp-invite-wrap" style="margin-bottom:18px;display:none;">
+            <h2 class="panel-title" style="margin-bottom:8px;">Invite Member</h2>
+            <div class="cs-toolbar">
+                <input type="search" id="sp-invite-search" placeholder="Search Planova user by username/name...">
+                <button type="button" id="sp-invite-search-btn" class="btn-secondary btn-sm">Find User</button>
+            </div>
+            <ul class="cs-list" id="sp-invite-results"></ul>
+        </div>
+        <h2 class="panel-title" style="margin-bottom:10px;">Space Members</h2>
+        <ul class="cs-list" id="sp-members-list"></ul>
+    </div>
+
+    <!-- Moderation -->
+    <div id="sp-panel-moderation" hidden>
+        <h2 class="panel-title" style="margin-bottom:10px;">Reported Content</h2>
+        <ul class="cs-list" id="sp-reports-list"></ul>
+    </div>
+
+    <!-- Settings -->
+    <div id="sp-panel-settings" hidden>
+        <form id="sp-settings-form" class="modal-form" style="max-width:600px;">
+            <label for="sp-set-name">Space Name</label>
+            <input id="sp-set-name" type="text" maxlength="140" required>
+            <label for="sp-set-category">Category</label>
+            <select id="sp-set-category">
+                {% for cat in options.space_categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+                {% endfor %}
+            </select>
+            <label for="sp-set-desc">Description</label>
+            <textarea id="sp-set-desc" rows="3"></textarea>
+            <label for="sp-set-tags">Tags (comma-separated)</label>
+            <input id="sp-set-tags" type="text">
+            <label for="sp-set-guidelines">Guidelines</label>
+            <textarea id="sp-set-guidelines" rows="2"></textarea>
+            <label class="inline-label" style="display:flex;gap:6px;align-items:center;">
+                <input id="sp-set-allow-tasks" type="checkbox"> Allow members to create shared tasks
+            </label>
+            <label class="inline-label" style="display:flex;gap:6px;align-items:center;">
+                <input id="sp-set-allow-polls" type="checkbox"> Allow members to create polls
+            </label>
+            <div class="modal-actions">
+                <button type="button" id="sp-delete-space-btn" class="btn-danger" style="display:none;margin-right:auto;">Delete Space</button>
+                <button type="submit" class="btn-primary">Save Settings</button>
+            </div>
+        </form>
+    </div>
+</section>
+
+<!-- Create Post Modal -->
+<div id="sp-post-modal" class="modal" style="display:none;" role="dialog" aria-modal="true">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h2>Create Post</h2>
+            <button type="button" class="icon-btn" data-close-modal="sp-post-modal">&times;</button>
+        </div>
+        <form id="sp-post-form" class="modal-form">
+            <label for="sp-post-category">Post Type *</label>
+            <select id="sp-post-category" required>
+                {% for pc in options.post_categories %}
+                <option value="{{ pc }}">{{ pc }}</option>
+                {% endfor %}
+            </select>
+            <label for="sp-post-title">Title *</label>
+            <input id="sp-post-title" type="text" maxlength="200" required>
+            <label for="sp-post-content">Details</label>
+            <textarea id="sp-post-content" rows="4" maxlength="5000"></textarea>
+            <div class="modal-row">
+                <div>
+                    <label for="sp-post-subject">Subject / Course (optional)</label>
+                    <input id="sp-post-subject" type="text" maxlength="120">
+                </div>
+                <div>
+                    <label for="sp-post-date">Deadline / Exam / Event Date (optional)</label>
+                    <input id="sp-post-date" type="date">
+                </div>
+            </div>
+            <label for="sp-post-link">External Link (optional)</label>
+            <input id="sp-post-link" type="url" placeholder="https://...">
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary" data-close-modal="sp-post-modal">Cancel</button>
+                <button type="submit" class="btn-primary">Publish Post</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Create Shared Task Modal -->
+<div id="sp-task-modal" class="modal" style="display:none;" role="dialog" aria-modal="true">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h2>Add Shared Task</h2>
+            <button type="button" class="icon-btn" data-close-modal="sp-task-modal">&times;</button>
+        </div>
+        <form id="sp-task-form" class="modal-form">
+            <label for="sp-task-title">Task Title *</label>
+            <input id="sp-task-title" type="text" maxlength="200" required>
+            <label for="sp-task-desc">Description</label>
+            <textarea id="sp-task-desc" rows="2"></textarea>
+            <div class="modal-row">
+                <div>
+                    <label for="sp-task-priority">Priority</label>
+                    <select id="sp-task-priority">
+                        {% for pr in options.task_priorities %}
+                        <option value="{{ pr }}" {% if pr == 'Medium' %}selected{% endif %}>{{ pr }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="sp-task-assignee">Assign To</label>
+                    <select id="sp-task-assignee"><option value="">Unassigned</option></select>
+                </div>
+            </div>
+            <div class="modal-row">
+                <div>
+                    <label for="sp-task-project">Project (optional)</label>
+                    <select id="sp-task-project"><option value="">No project</option></select>
+                </div>
+                <div>
+                    <label for="sp-task-due">Due Date</label>
+                    <input id="sp-task-due" type="date">
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary" data-close-modal="sp-task-modal">Cancel</button>
+                <button type="submit" class="btn-primary">Create Task</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Create Project Modal -->
+<div id="sp-project-modal" class="modal" style="display:none;" role="dialog" aria-modal="true">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h2>Create Project</h2>
+            <button type="button" class="icon-btn" data-close-modal="sp-project-modal">&times;</button>
+        </div>
+        <form id="sp-project-form" class="modal-form">
+            <label for="sp-proj-name">Project Name *</label>
+            <input id="sp-proj-name" type="text" maxlength="160" required>
+            <label for="sp-proj-desc">Description</label>
+            <textarea id="sp-proj-desc" rows="3"></textarea>
+            <div class="modal-row">
+                <div>
+                    <label for="sp-proj-priority">Priority</label>
+                    <select id="sp-proj-priority">
+                        {% for pr in options.task_priorities %}
+                        <option value="{{ pr }}" {% if pr == 'Medium' %}selected{% endif %}>{{ pr }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="sp-proj-due">Expected Completion</label>
+                    <input id="sp-proj-due" type="date">
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary" data-close-modal="sp-project-modal">Cancel</button>
+                <button type="submit" class="btn-primary">Create Project</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Create Poll Modal -->
+<div id="sp-poll-modal" class="modal" style="display:none;" role="dialog" aria-modal="true">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h2>Create Poll</h2>
+            <button type="button" class="icon-btn" data-close-modal="sp-poll-modal">&times;</button>
+        </div>
+        <form id="sp-poll-form" class="modal-form">
+            <label for="sp-poll-question">Question *</label>
+            <input id="sp-poll-question" type="text" maxlength="300" required placeholder="e.g. Which day works for our study session?">
+            <label for="sp-poll-options">Options (one per line, at least 2) *</label>
+            <textarea id="sp-poll-options" rows="4" required placeholder="Monday&#10;Wednesday&#10;Friday"></textarea>
+            <label for="sp-poll-expires">Expiration Date (optional)</label>
+            <input id="sp-poll-expires" type="date">
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary" data-close-modal="sp-poll-modal">Cancel</button>
+                <button type="submit" class="btn-primary">Create Poll</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    window.PLANOVA_COLLABSPACE_ID = {{ space_id | tojson }};
+    window.PLANOVA_COLLABSPACE_OPTIONS = {{ options | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/collabspace_space.js') }}"></script>
+{% endblock %}

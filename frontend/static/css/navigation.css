@@ -1,0 +1,43 @@
+/* Shared dashboard-style navigation labels. The links retain their icon width
+   so displaying a label never changes the rail or page layout. */
+.rail-item {
+    position: relative;
+}
+
+.rail-label {
+    position: absolute;
+    left: calc(100% + 10px);
+    top: 50%;
+    transform: translate(4px, -50%);
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: #EFF2F9;
+    color: #22323E;
+    box-shadow: -5px -5px 10px #FAFBFF, 5px 5px 10px rgba(22, 27, 29, 0.23);
+    font: 500 13px/1.5 "Instrument Sans", "Segoe UI", sans-serif;
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 120ms ease, transform 120ms ease, visibility 120ms;
+}
+
+@media (min-width: 768px) {
+    .rail-item:hover .rail-label,
+    .rail-item:focus-visible .rail-label {
+        opacity: 1;
+        visibility: visible;
+        transform: translate(0, -50%);
+    }
+}
+
+.rail-item[aria-current="page"] .rail-label {
+    background: #AC58E9;
+    color: white;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rail-label {
+        transition: none;
+    }
+}

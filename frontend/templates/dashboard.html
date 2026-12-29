@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ g.current_user.theme if g.current_user and g.current_user.theme in ('light', 'dark') else 'light' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Planova — Dashboard</title>
+  <script>
+    (function () {
+      try {
+        var serverTheme = document.documentElement.getAttribute('data-theme');
+        var savedTheme = localStorage.getItem('planova-theme');
+        var theme = serverTheme === 'dark' || serverTheme === 'light' ? serverTheme : (savedTheme === 'dark' ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('planova-theme', theme);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/planova-logo.svg') }}">
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#EFF2F9',
+        'surface-dim': '#E4EBF1',
+        'surface-container': '#EFF2F9',
+        'surface-container-low': '#E4EBF1',
+        'surface-container-high': '#FAFBFF',
+        'on-surface': '#22323E',
+        'on-surface-variant': '#50606E',
+        'slate-ink': '#6E7F8D',
+        'outline-soft': '#B5BFC6',
+        'primary': '#50606E',
+        'on-primary': '#FFFFFF',
+        'black': '#000000',
+        'white': '#FFFFFF',
+        'vibe-purple': '#AC58E9',
+        'accent': '#AC58E9',
+        'accent-bright': '#C07AF2',
+        'accent-text': '#7B2CBF',
+        'on-accent': '#14181A',
+        'highlight': '#FAFBFF',
+        'shadow-ink': '#161B1D',
+        'success': '#047F52',
+        'error': '#BA1830',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Afacad Flux"', 'sans-serif'],
+        'headline': ['"Afacad Flux"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '500' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '500' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '150ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Afacad+Flux:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/navigation.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/scrollbars.css') }}">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    .neu-sm {
+      box-shadow: -5px -5px 10px #FAFBFF, 5px 5px 10px rgba(22, 27, 29, 0.23);
+    }
+    .neu-sm:active:not(:disabled) {
+      box-shadow: inset -4px -4px 8px #FAFBFF, inset 4px 4px 8px rgba(22, 27, 29, 0.23);
+    }
+    .neu-md {
+      box-shadow: -10px -10px 20px #FAFBFF, 10px 10px 20px rgba(22, 27, 29, 0.23);
+    }
+    .neu-lg {
+      box-shadow: -20px -20px 40px #FAFBFF, 20px 20px 40px rgba(22, 27, 29, 0.23);
+    }
+    .neu-inset {
+      box-shadow: inset -5px -5px 10px #FAFBFF, inset 5px 5px 10px rgba(22, 27, 29, 0.23);
+    }
+    .neu-bar {
+      box-shadow: -3px -3px 6px #FAFBFF, 3px 3px 6px rgba(22, 27, 29, 0.23);
+    }
+    /* Notification dropdown & list items */
+    .notif-badge {
+      position: absolute; top: -4px; right: -4px;
+      min-width: 18px; height: 18px; padding: 0 4px;
+      border-radius: 9999px; background: #BA1830; color: #FFFFFF;
+      font-size: 10px; font-weight: 700; display: inline-flex;
+      align-items: center; justify-content: center;
+      box-shadow: 0 2px 6px rgba(186, 24, 48, 0.35);
+    }
+    .notif-dropdown {
+      position: absolute; top: 48px; right: 0; width: 320px; max-width: calc(100vw - 32px);
+      background: #EFF2F9; border-radius: 20px; padding: 16px;
+      box-shadow: -10px -10px 20px #FAFBFF, 10px 10px 20px rgba(22, 27, 29, 0.23);
+      flex-direction: column; gap: 10px; z-index: 60;
+    }
+    .notif-dropdown-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding-bottom: 8px; border-bottom: 1px solid rgba(181, 191, 198, 0.4);
+    }
+    .notif-header-title-group h3 { font-size: 14px; font-weight: 600; color: #22323E; }
+    .notif-count-label { font-size: 11px; color: #6E7F8D; }
+    .notif-mark-all-btn {
+      font-size: 11px; font-weight: 600; color: #7B2CBF; background: transparent; border: none; cursor: pointer;
+    }
+    .notif-mark-all-btn:disabled { opacity: 0.45; cursor: default; }
+    .notif-state { font-size: 12px; color: #50606E; text-align: center; padding: 12px 4px; }
+    .notif-error { color: #BA1830; }
+    .notif-list {
+      list-style: none; max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+    }
+    .notif-item {
+      padding: 10px 12px; border-radius: 12px; background: #EFF2F9; cursor: pointer;
+      box-shadow: -4px -4px 8px #FAFBFF, 4px 4px 8px rgba(22, 27, 29, 0.16);
+      font-size: 12px; color: #22323E; transition: transform 120ms ease;
+    }
+    .notif-item.unread {
+      border-left: 3px solid #AC58E9; background: #F5F7FC;
+    }
+    .notif-item-title { font-weight: 600; margin-bottom: 2px; }
+    .notif-item-msg { color: #50606E; font-size: 11px; }
+    .notif-item-time { color: #6E7F8D; font-size: 10px; margin-top: 4px; }
+    /* Toast notifications */
+    .toast-container {
+      position: fixed; bottom: 88px; right: 20px; z-index: 80;
+      display: flex; flex-direction: column; gap: 10px; max-width: 340px;
+    }
+    @media (min-width: 768px) {
+      .toast-container { bottom: 24px; }
+    }
+    .toast {
+      display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+      border-radius: 14px; background: #EFF2F9; color: #22323E;
+      box-shadow: -6px -6px 14px #FAFBFF, 6px 6px 14px rgba(22, 27, 29, 0.22);
+      font-size: 13px; transition: opacity 200ms ease, transform 200ms ease;
+    }
+    .toast-success .toast-icon { color: #047F52; }
+    .toast-error .toast-icon { color: #BA1830; }
+    .toast-warning .toast-icon { color: #B45309; }
+    .toast-info .toast-icon { color: #7B2CBF; }
+    .toast-dismiss {
+      margin-left: auto; background: none; border: none; color: #6E7F8D; font-size: 18px; cursor: pointer;
+    }
+    .toast-hide { opacity: 0; transform: translateY(8px); }
+    #mobile-drawer-nav[hidden] { display: none; }
+    :root {
+      --primary-button-gradient: linear-gradient(110deg, #4F46E5 0%, #7C3AED 52%, #2563EB 100%);
+      --primary-button-shadow: 0 4px 14px rgba(79, 70, 229, 0.28);
+      --primary-button-shadow-hover: 0 6px 18px rgba(79, 70, 229, 0.36);
+    }
+    .theme-toggle-btn { width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#7b2cbf;background:#eff2f9;border:1px solid rgba(34,50,62,0.08);box-shadow:-5px -5px 10px #fafbff,5px 5px 10px rgb(22 27 29 / 23%);transition:background 0.15s ease,color 0.15s ease,border-color 0.15s ease; }
+    .theme-toggle-btn:hover { background:#fafbff;color:#5b1fa6; }
+    .primary-gradient-btn,
+    .dash-manage-btn {
+      background: var(--primary-button-gradient);
+      color: #FFFFFF;
+      border: none;
+      box-shadow: var(--primary-button-shadow);
+      font-weight: 600;
+      transition: filter 200ms ease, box-shadow 200ms ease, transform 200ms ease;
+    }
+    .primary-gradient-btn:hover,
+    .dash-manage-btn:hover {
+      background: var(--primary-button-gradient);
+      color: #FFFFFF;
+      filter: brightness(1.08);
+      box-shadow: var(--primary-button-shadow-hover);
+      transform: translateY(-1px);
+    }
+    .primary-gradient-btn:active,
+    .dash-manage-btn:active {
+      transform: translateY(0);
+      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);
+    }
+    .primary-gradient-btn:focus-visible,
+    .dash-manage-btn:focus-visible {
+      outline: 3px solid #A78BFA;
+      outline-offset: 3px;
+    }
+    .primary-gradient-btn:disabled,
+    .dash-manage-btn:disabled {
+      filter: saturate(0.5);
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .dash-manage-btn .material-symbols-outlined { color: #FFFFFF; }
+    [data-theme="dark"] .theme-icon-moon, [data-theme="light"] .theme-icon-sun { display:none; }
+    [data-theme="dark"] { color-scheme:dark; }
+    [data-theme="dark"] .bg-surface, [data-theme="dark"] .bg-surface-container { background:#111827; }
+    [data-theme="dark"] .bg-surface-dim, [data-theme="dark"] .bg-surface-container-low { background:#0b1120; }
+    [data-theme="dark"] .bg-surface-container-high { background:#1e293b; }
+    [data-theme="dark"] .text-on-surface, [data-theme="dark"] .text-black { color:#F9FAFB; }
+    [data-theme="dark"] .text-on-surface-variant, [data-theme="dark"] .text-slate-ink { color:#D1D5DB; }
+    [data-theme="dark"] .text-accent-text { color:#c084fc; }
+    [data-theme="dark"] .text-error { color:#f87171; }
+    [data-theme="dark"] .neu-sm, [data-theme="dark"] .neu-md, [data-theme="dark"] .neu-lg, [data-theme="dark"] .theme-toggle-btn { box-shadow:-5px -5px 12px rgba(30,41,59,0.65),5px 5px 14px rgba(2,6,23,0.7); }
+    [data-theme="dark"] .theme-toggle-btn { background:#1e293b;color:#facc15;border:1px solid #334155; }
+    [data-theme="dark"] .theme-toggle-btn:hover { background:#283548;color:#fde047;border-color:#475569; }
+    [data-theme="dark"] #notif-bell-btn { background:#1e293b;color:#F9FAFB;border:1px solid #334155; }
+    [data-theme="dark"] #notif-bell-btn:hover, [data-theme="dark"] #notif-bell-btn[aria-expanded="true"] { background:#283548;color:#c084fc;border-color:#475569; }
+    [data-theme="dark"] .dash-manage-btn { background: var(--primary-button-gradient); color: #FFFFFF; border: none; box-shadow: 0 4px 16px rgba(79, 70, 229, 0.34); }
+    [data-theme="dark"] .dash-manage-btn:hover { filter: brightness(1.08); box-shadow: 0 6px 20px rgba(79, 70, 229, 0.42); }
+    [data-theme="dark"] .dash-manage-btn .material-symbols-outlined { color: #FFFFFF; }
+    [data-theme="dark"] .dash-avatar-link img { border:1px solid #334155; }
+    [data-theme="dark"] .dash-avatar-link .bg-success { box-shadow:0 0 0 2px #111827; }
+    [data-theme="dark"] article[id$="-tasks"] { border:1px solid rgba(51,65,85,0.65); }
+    [data-theme="dark"] article[id$="-tasks"] .value { color:#F9FAFB;font-weight:700; }
+    .notif-badge { background:#dc2626;color:#ffffff;font-weight:700; }
+    .dash-feedback-card { padding:20px;border-radius:20px;box-shadow:-5px -5px 12px #fafbff,5px 5px 12px rgb(22 27 29 / 18%); }
+    .dash-feedback-banner,.dash-feedback-actions,.feedback-submit-row { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap; }
+    .dash-feedback-title { font-size:20px;font-weight:600; }
+    .dash-feedback-panel { margin-top:16px; }
+    .dash-feedback-ratings-grid,.feedback-bottom-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px; }
+    .dash-feedback-rating-label { font-weight:600; }
+    .dash-feedback-card .btn-primary,.dash-feedback-card .btn-secondary { padding:8px 16px;border-radius:20px;background:#000;color:white; }
+    .dash-feedback-card .star-btn { font-size:24px;color:#8796a3; }
+    .dash-feedback-card .star-btn.is-filled,.dash-feedback-card .star-btn.is-hover { color:#c77700; }
+    .dash-star-group { display:flex;gap:4px;align-items:center;flex-wrap:wrap; }
+    .dash-feedback-card textarea { width:100%;border-radius:12px;margin:6px 0 12px; }
+    [data-theme="dark"] .dash-feedback-card { box-shadow:-5px -5px 12px #1e293b,5px 5px 12px #090e18; }
+    .dmy-date-field { position:relative;display:inline-flex;align-items:center;width:100%;min-width:140px; }
+    .dmy-date-input { width:100%;padding-right:34px !important; }
+    .dmy-date-picker-btn { position:absolute;right:6px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:none;border-radius:6px;background:transparent;color:#50606e;cursor:pointer; }
+    .dmy-date-picker-btn:hover { color:#7b2cbf;background:rgba(123,44,191,0.1); }
+    [data-theme="dark"] .dmy-date-picker-btn { color:#cbd5e1; }
+    [data-theme="dark"] .dmy-date-picker-btn:hover { color:#c07af2;background:rgba(192,122,242,0.15); }
+    .dmy-native-date { position:absolute !important;right:0;top:0;width:1px !important;height:1px !important;opacity:0 !important;pointer-events:none !important;border:0 !important;padding:0 !important;margin:0 !important; }
+  </style>
+</head>
+<body class="bg-surface-dim text-on-surface font-body antialiased">
+
+  <div class="min-h-screen w-full p-3 sm:p-4 lg:p-4 xl:p-5 pb-24 md:pb-6 flex items-start justify-center gap-4 lg:gap-6">
+    <!-- Left Vertical Icon Rail (Desktop/Tablet, outside card & sticky on scroll) -->
+    <aside id="left-rail" class="hidden md:flex flex-col items-start justify-between gap-4 sticky top-5 self-start pt-2 shrink-0 z-30" aria-label="Primary Navigation">
+      <!-- Planova Brand Mark -->
+      <a href="/" class="w-10 h-10 rounded-DEFAULT flex items-center justify-center text-vibe-purple mb-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" aria-label="Planova Home">
+        <img src="{{ url_for('static', filename='img/planova-logo.svg') }}" width="26" height="26" alt="" aria-hidden="true">
+      </a>
+
+      <nav class="flex flex-col items-start gap-3">
+        <!-- 1. Dashboard (Active) -->
+        <a href="/" aria-current="page" aria-label="Dashboard" class="rail-item neu-sm bg-vibe-purple text-white w-10 h-10 rounded-full inline-flex items-center justify-center transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <span class="material-symbols-outlined text-[19px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">bar_chart</span>
+          <span class="rail-label">Dashboard</span>
+        </a>
+
+        <!-- 2. Tasks -->
+        <a href="/tasks" aria-label="Tasks" class="rail-item neu-sm bg-surface text-on-surface-variant hover:text-accent-text w-10 h-10 rounded-full inline-flex items-center justify-center transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">bolt</span>
+          <span class="rail-label">Tasks</span>
+        </a>
+
+        <!-- 3. Scheduler -->
+        <a href="/scheduler" aria-label="Scheduler" class="rail-item neu-sm bg-surface text-on-surface-variant hover:text-accent-text w-10 h-10 rounded-full inline-flex items-center justify-center transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">event_repeat</span>
+          <span class="rail-label">Scheduler</span>
+        </a>
+
+        <!-- 4. Calendar -->
+        <a href="/calendar" aria-label="Calendar" class="rail-item neu-sm bg-surface text-on-surface-variant hover:text-accent-text w-10 h-10 rounded-full inline-flex items-center justify-center transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">calendar_today</span>
+          <span class="rail-label">Calendar</span>
+        </a>
+
+        <a href="/connections" aria-label="Connections" class="rail-item neu-sm bg-surface text-on-surface-variant hover:text-accent-text w-10 h-10 rounded-full inline-flex items-center justify-center">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">group</span><span class="rail-label">Connections</span>
+        </a>
+        <a href="/collabspace" aria-label="CollabSpace" class="rail-item neu-sm bg-surface text-on-surface-variant hover:text-accent-text w-10 h-10 rounded-full inline-flex items-center justify-center">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">groups</span><span class="rail-label">CollabSpace</span>
+        </a>
+        <!-- 4. Feedback -->
+        <a href="/feedback" aria-label="Feedback" class="rail-item neu-sm bg-surface text-on-surface-variant hover:text-accent-text w-10 h-10 rounded-full inline-flex items-center justify-center transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">chat_bubble_outline</span>
+          <span class="rail-label">Feedback</span>
+        </a>
+
+        <!-- 5. Profile -->
+        <a href="/profile" aria-label="Profile" class="rail-item neu-sm bg-surface text-on-surface-variant hover:text-accent-text w-10 h-10 rounded-full inline-flex items-center justify-center transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">person_outline</span>
+          <span class="rail-label">Profile</span>
+        </a>
+
+        <!-- 6. Settings / Admin Analytics -->
+        <a href="{{ '/admin/feedback' if (g.current_user and g.current_user.is_admin) else '/profile' }}" aria-label="{{ 'Admin Analytics' if (g.current_user and g.current_user.is_admin) else 'Settings' }}" class="rail-item neu-sm bg-surface text-on-surface-variant hover:text-accent-text w-10 h-10 rounded-full inline-flex items-center justify-center transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">settings</span>
+          <span class="rail-label">{{ 'Admin' if (g.current_user and g.current_user.is_admin) else 'Settings' }}</span>
+        </a>
+      </nav>
+
+      <!-- 8. Logout at bottom of rail -->
+      <a href="{{ url_for('auth.logout') }}" id="logout-btn" aria-label="Logout" class="rail-item neu-sm bg-surface text-on-surface-variant hover:text-error w-10 h-10 rounded-full inline-flex items-center justify-center transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:mt-5">
+        <span class="material-symbols-outlined text-[19px]" aria-hidden="true">logout</span>
+        <span class="rail-label">Logout</span>
+      </a>
+    </aside>
+
+    <!-- Main Neumorphic Dashboard Frame -->
+    <div id="dashboard-frame" class="neu-lg bg-surface rounded-xl flex-1 min-w-0 w-full max-w-[1240px] px-4 py-4 sm:px-6 sm:py-5 lg:px-7 lg:py-4 flex flex-col gap-4">
+
+      <!-- Top Utility Header -->
+      <header class="flex items-center justify-between gap-gutter-sm sm:gap-gutter-md">
+        <div class="flex items-center gap-3 sm:gap-gutter-lg">
+          <!-- Planova Brand Mark (mobile only; desktop logo is in left rail) -->
+          <a href="/" class="md:hidden w-10 h-10 rounded-DEFAULT flex items-center justify-center text-vibe-purple focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" aria-label="Planova Home">
+            <img src="{{ url_for('static', filename='img/planova-logo.svg') }}" width="26" height="26" alt="" aria-hidden="true">
+          </a>
+        </div>
+
+        <!-- Global Header Actions -->
+        <div class="flex items-center gap-2.5 sm:gap-gutter-md">
+          <a href="/tasks" class="dash-manage-btn primary-gradient-btn px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full font-label text-label-md sm:text-label-lg inline-flex items-center justify-center gap-1.5 sm:gap-2 focus-visible:outline-none">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+            <span>Manage Tasks</span>
+          </a>
+          <!-- Dark / Light Mode Toggle -->
+          <button
+            type="button"
+            id="theme-toggle-btn"
+            class="theme-toggle-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            aria-label="Switch to dark mode"
+            aria-pressed="false"
+            title="Switch to dark mode"
+          >
+            <svg class="theme-icon-moon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+            <svg class="theme-icon-sun" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="5"/>
+              <line x1="12" y1="1" x2="12" y2="3"/>
+              <line x1="12" y1="21" x2="12" y2="23"/>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+              <line x1="1" y1="12" x2="3" y2="12"/>
+              <line x1="21" y1="12" x2="23" y2="12"/>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+            </svg>
+          </button>
+          <!-- Notifications Bell + Dropdown -->
+          <div class="notif-wrapper relative" id="notif-wrapper">
+            <button
+              type="button"
+              id="notif-bell-btn"
+              aria-label="Notifications"
+              aria-expanded="false"
+              aria-controls="notif-dropdown"
+              title="Notifications"
+              class="neu-sm bg-surface text-on-surface-variant hover:text-accent-text w-10 h-10 rounded-full inline-flex items-center justify-center relative transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
+              <span id="notif-unread-badge" class="notif-badge" style="display:none;" aria-live="polite">0</span>
+            </button>
+
+            <div id="notif-dropdown" class="notif-dropdown" style="display:none;" role="region" aria-label="Notification center">
+              <div class="notif-dropdown-header">
+                <div class="notif-header-title-group">
+                  <h3>Notifications</h3>
+                  <span id="notif-dropdown-count" class="notif-count-label">0 unread</span>
+                </div>
+                <button type="button" id="notif-mark-all-btn" class="notif-mark-all-btn">Mark All as Read</button>
+              </div>
+              <div id="notif-loading" class="notif-state" style="display:none;">Loading notifications...</div>
+              <div id="notif-error" class="notif-state notif-error" style="display:none;">Unable to load notifications.</div>
+              <div id="notif-empty" class="notif-state" style="display:none;">No notifications yet. You're all caught up.</div>
+              <ul id="notif-list" class="notif-list"></ul>
+            </div>
+          </div>
+
+          <!-- User Avatar with Online Indicator -->
+          <a href="/profile" class="dash-avatar-link relative inline-flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" aria-label="User Profile" title="Profile">
+            <img
+              src="{{ g.current_user.avatar_url }}"
+              alt="{{ (g.current_user.full_name or g.current_user.username) if g.current_user else 'User' }}"
+              class="neu-sm w-10 h-10 rounded-full object-cover bg-surface"
+            >
+            <span class="w-2.5 h-2.5 rounded-full bg-success ring-2 ring-surface absolute bottom-0 right-0" aria-hidden="true"></span>
+          </a>
+        </div>
+      </header>
+
+      <!-- Mobile quick navigation, opened by the bottom bar's More button -->
+      <nav id="mobile-drawer-nav" hidden class="md:hidden fixed bottom-20 inset-x-3 z-50 neu-md bg-surface rounded-lg p-3 grid grid-cols-2 gap-2" aria-label="Quick Navigation">
+        <a href="/" class="px-3 py-2 rounded-DEFAULT bg-vibe-purple text-white text-label-md flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bar_chart</span>Dashboard
+        </a>
+        <a href="/tasks" class="px-3 py-2 rounded-DEFAULT bg-surface text-on-surface text-label-md flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bolt</span>Tasks
+        </a>
+        <a href="/scheduler" class="px-3 py-2 rounded-DEFAULT bg-surface text-on-surface text-label-md flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">event_repeat</span>Scheduler
+        </a>
+        <a href="/calendar" class="px-3 py-2 rounded-DEFAULT bg-surface text-on-surface text-label-md flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_today</span>Calendar
+        </a>
+        <a href="/connections" class="px-3 py-2 rounded-DEFAULT bg-surface text-on-surface text-label-md flex items-center gap-2"><span class="material-symbols-outlined" aria-hidden="true">group</span>Connections</a>
+        <a href="/collabspace" class="px-3 py-2 rounded-DEFAULT bg-surface text-on-surface text-label-md flex items-center gap-2"><span class="material-symbols-outlined" aria-hidden="true">groups</span>CollabSpace</a>
+        <a href="/feedback" class="px-3 py-2 rounded-DEFAULT bg-surface text-on-surface text-label-md flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chat_bubble_outline</span>Feedback
+        </a>
+        <a href="/profile" class="px-3 py-2 rounded-DEFAULT bg-surface text-on-surface text-label-md flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_outline</span>Profile
+        </a>
+        {% if g.current_user and g.current_user.is_admin %}
+        <a href="/admin/feedback" class="px-3 py-2 rounded-DEFAULT bg-surface text-on-surface text-label-md flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>Admin
+        </a>
+        {% endif %}
+        <a href="{{ url_for('auth.logout') }}" class="px-3 py-2 rounded-DEFAULT bg-surface text-error text-label-md flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>Logout
+        </a>
+      </nav>
+
+      <!-- Workspace Body: Main Dashboard Content -->
+      <div id="workspace-grid" class="grid grid-cols-1 gap-4 items-start">
+
+        <!-- Main Content Area -->
+        <main class="flex flex-col gap-4 min-w-0">
+
+          <!-- 1. Greeting -->
+          <section class="flex flex-wrap items-center justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <h1 class="font-headline text-headline-lg text-on-surface text-balance">Welcome — {{ (g.current_user.full_name or g.current_user.username) if g.current_user else 'User' }}</h1>
+              <div class="flex items-center gap-gutter-sm flex-wrap">
+                <span id="current-date" class="font-body text-body-sm text-on-surface-variant tabular-nums">Tuesday, December 8, 2026</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2. Top 4 KPI Stat Cards (2x2 on mobile, 4-col on xl desktop) -->
+          <section aria-label="Task Summary Metrics" class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 items-stretch">
+
+            <!-- Card 1: Total Tasks -->
+            <article id="total-tasks" class="neu-md bg-surface rounded-lg p-4 sm:p-5 h-full min-w-0 flex flex-col gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <p class="font-label text-body-sm sm:text-label-lg text-on-surface-variant">Total Tasks</p>
+                <span class="material-symbols-outlined text-[19px] text-accent-text shrink-0" aria-hidden="true">trending_up</span>
+              </div>
+              <span class="value font-display text-display-lg-mobile font-bold text-on-surface tabular-nums leading-tight">0</span>
+              <span id="total-tasks-sub" class="sr-only">Ready to plan</span>
+            </article>
+
+            <!-- Card 2: Completed -->
+            <article id="completed-tasks" class="neu-md bg-surface rounded-lg p-4 sm:p-5 h-full min-w-0 flex flex-col gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <p class="font-label text-body-sm sm:text-label-lg text-on-surface-variant">Completed</p>
+                <span class="material-symbols-outlined text-[19px] text-accent-text shrink-0" aria-hidden="true">check_circle</span>
+              </div>
+              <span class="value font-display text-display-lg-mobile font-bold text-on-surface tabular-nums leading-tight">0</span>
+              <span id="completed-tasks-sub" class="sr-only">0% rate</span>
+            </article>
+
+            <!-- Card 3: Pending -->
+            <article id="pending-tasks" class="neu-md bg-surface rounded-lg p-4 sm:p-5 h-full min-w-0 flex flex-col gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <p class="font-label text-body-sm sm:text-label-lg text-on-surface-variant">Pending</p>
+                <span class="material-symbols-outlined text-[19px] text-accent-text shrink-0" aria-hidden="true">pending_actions</span>
+              </div>
+              <span class="value font-display text-display-lg-mobile font-bold text-on-surface tabular-nums leading-tight">0</span>
+              <span id="pending-tasks-sub" class="sr-only">0 active</span>
+            </article>
+
+            <!-- Card 4: Overdue -->
+            <article id="overdue-tasks" class="neu-md bg-surface rounded-lg p-4 sm:p-5 h-full min-w-0 flex flex-col gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <p class="font-label text-body-sm sm:text-label-lg text-on-surface-variant">Overdue</p>
+                <span class="material-symbols-outlined text-[19px] text-error shrink-0" aria-hidden="true">event_busy</span>
+              </div>
+              <span class="value font-display text-display-lg-mobile font-bold text-on-surface tabular-nums leading-tight">0</span>
+              <span id="overdue-tasks-sub" class="sr-only">0 overdue</span>
+            </article>
+
+          </section>
+
+          <!-- 3. Asymmetric Analytics Split (3:9 columns on desktop, 2-col priority + full-width chart on mobile) -->
+          <section id="analytics-split" class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8 items-stretch">
+
+            <!-- Left Column: Priority Counts (Critical Priority & High Priority) -->
+            <div class="lg:col-span-3 grid grid-cols-2 lg:flex lg:flex-col justify-between gap-3 py-1">
+              <div id="critical-tasks" class="flex flex-col gap-0.5">
+                <h2 class="font-title text-title-md text-on-surface">Critical Priority</h2>
+                <p class="font-body text-body-sm text-on-surface-variant">Urgent tasks due today</p>
+                <div class="pt-1.5 flex items-center gap-2">
+                  <span class="value font-display text-[32px] leading-9 text-on-surface tabular-nums">0</span>
+                  <span id="critical-tasks-sub" class="font-label text-label-md text-error tabular-nums">0 urgent</span>
+                </div>
+                <div class="hidden lg:block h-px w-12 bg-outline-soft mt-2" aria-hidden="true"></div>
+              </div>
+
+              <div id="high-tasks" class="flex flex-col gap-0.5">
+                <h2 class="font-title text-title-md text-on-surface">High Priority</h2>
+                <p class="font-body text-body-sm text-on-surface-variant">Important tasks this week</p>
+                <div class="pt-1.5 flex items-center gap-2">
+                  <span class="value font-display text-[32px] leading-9 text-on-surface tabular-nums">0</span>
+                  <span id="high-tasks-sub" class="font-label text-label-md text-accent-text tabular-nums">0 queued</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Column: Weekly Productivity Overview Chart -->
+            <div class="lg:col-span-9 min-w-0 flex flex-col justify-between gap-2">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="flex flex-col gap-0.5">
+                  <h2 id="productivity-heading" class="font-title text-title-md text-on-surface">Weekly Productivity Overview</h2>
+                  <select id="range-filter-btn" aria-label="Productivity date range" class="font-body text-body-sm text-on-surface-variant bg-transparent border-none rounded-DEFAULT py-1 pl-0 pr-8 w-fit focus:ring-2 focus:ring-accent">
+                    <option value="7">Last 7 days</option>
+                    <option value="30">Last 30 days</option>
+                    <option value="90">Last 90 days</option>
+                    <option value="custom">Custom range</option>
+                  </select>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-gutter-sm">
+                  <button id="productivity-demo-toggle" type="button" aria-pressed="false" class="neu-sm bg-surface text-accent-text rounded-full px-3 py-1.5 font-label text-label-md focus-visible:ring-2 focus-visible:ring-accent">Show demo data</button>
+                  <span class="w-6 h-px bg-outline-soft" aria-hidden="true"></span>
+                  <span id="weekly-total-label" class="font-headline text-headline-md text-on-surface tabular-nums">—</span>
+                </div>
+              </div>
+
+              <form id="productivity-custom-form" hidden class="flex-wrap items-end gap-2 text-body-sm" style="display:none">
+                <label class="flex flex-col gap-1">From <input type="date" id="productivity-start" required class="neu-inset bg-surface-dim rounded-md border-none p-1.5 text-body-sm"></label>
+                <label class="flex flex-col gap-1">To <input type="date" id="productivity-end" required class="neu-inset bg-surface-dim rounded-md border-none p-1.5 text-body-sm"></label>
+                <button type="submit" class="neu-sm bg-black text-white rounded-full px-3 py-2">Apply</button>
+              </form>
+              <p id="productivity-demo-label" class="font-label text-label-md text-accent-text" hidden>Demo data · Sample completions, not your real tasks.</p>
+              <p id="productivity-comparison" class="font-label text-label-md text-on-surface-variant" aria-live="polite"></p>
+              <div id="weekly-chart-wrap" class="overflow-x-auto pt-2 pb-1" aria-label="Completed tasks by date">
+                <div id="weekly-pill-bars" class="relative" role="list"></div>
+              </div>
+
+              <!-- Hidden canvas preserved for compatibility -->
+              <canvas id="weeklyChart" class="sr-only" width="400" height="190" aria-hidden="true"></canvas>
+
+              <p id="weekly-empty-msg" class="font-body text-body-sm text-on-surface-variant text-pretty" role="status" aria-live="polite">
+                Loading productivity data…
+              </p>
+            </div>
+
+          </section>
+
+          <!-- 4. Bottom Section: Today's Focus, Upcoming Deadlines & Priority Overview -->
+          <section id="focus-deadlines-section" class="flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-gutter-md">
+              <h2 class="font-title text-title-md text-on-surface">Today's Focus &amp; Deadlines</h2>
+              <div class="flex items-center gap-gutter-sm text-on-surface-variant">
+                <button id="focus-prev-btn" type="button" aria-label="Previous page" class="w-7 h-7 rounded-full flex items-center justify-center hover:text-on-surface transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
+                </button>
+                <span id="focus-page-indicator" class="font-mono text-mono-sm tabular-nums text-on-surface">1 / 2</span>
+                <button id="focus-next-btn" type="button" aria-label="Next page" class="w-7 h-7 rounded-full flex items-center justify-center hover:text-on-surface transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_right</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+              <!-- Today's Focus -->
+              <article class="neu-md bg-surface rounded-lg p-4 h-full flex flex-col justify-between gap-2">
+                <div class="flex flex-col gap-2">
+                  <header class="flex items-center justify-between gap-2">
+                    <h3 class="font-title text-title-md text-on-surface">Today's Focus</h3>
+                    <a href="/tasks" class="font-label text-label-md text-accent-text hover:text-accent">View all</a>
+                  </header>
+                  <ul id="todays-focus-list" class="flex flex-col gap-1.5"></ul>
+                </div>
+                <p id="todays-focus-empty" class="font-body text-body-sm text-on-surface-variant text-pretty" style="display:none;">
+                  No active tasks to focus on right now. Create a task to get started.
+                </p>
+              </article>
+
+              <!-- Upcoming Deadlines -->
+              <article class="neu-md bg-surface rounded-lg p-4 h-full flex flex-col justify-between gap-2">
+                <div class="flex flex-col gap-2">
+                  <header class="flex items-center justify-between gap-2">
+                    <h3 class="font-title text-title-md text-on-surface">Upcoming Deadlines</h3>
+                    <a href="/calendar" class="font-label text-label-md text-accent-text hover:text-accent">Calendar</a>
+                  </header>
+                  <ul id="upcoming-deadlines-list" class="flex flex-col gap-1.5"></ul>
+                </div>
+                <p id="upcoming-deadlines-empty" class="font-body text-body-sm text-on-surface-variant text-pretty" style="display:none;">
+                  No upcoming deadlines scheduled.
+                </p>
+              </article>
+
+              <!-- Priority Overview -->
+              <article class="neu-md bg-surface rounded-lg p-4 h-full flex flex-col justify-between gap-2">
+                <div class="flex flex-col gap-2">
+                  <header class="flex items-center justify-between gap-2">
+                    <h3 class="font-title text-title-md text-on-surface">Priority Overview</h3>
+                    <span id="priority-total-badge" class="font-label text-label-md text-on-surface-variant tabular-nums">0 total</span>
+                  </header>
+                  <div id="priority-overview" class="grid grid-cols-2 gap-x-3 gap-y-2"></div>
+                </div>
+                <p id="priority-overview-empty" class="font-body text-body-sm text-on-surface-variant text-pretty" style="display:none;">
+                  Add tasks to see your priority breakdown.
+                </p>
+              </article>
+            </div>
+          </section>
+
+          <!-- Today's Routines & Meals (Scheduler integration) -->
+          <section id="dashboard-scheduler-section" class="neu-md bg-surface rounded-lg p-4 sm:p-5 flex flex-col gap-3" aria-labelledby="dash-scheduler-heading">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 id="dash-scheduler-heading" class="font-title text-title-md text-on-surface">Today's Routines &amp; Meals</h2>
+                <p id="dash-scheduler-summary" class="font-body text-body-sm text-on-surface-variant">Loading schedule...</p>
+              </div>
+              <a href="/scheduler" class="neu-sm bg-surface text-accent-text hover:text-accent px-3 py-1.5 rounded-full font-label text-label-md">Open Scheduler &rarr;</a>
+            </div>
+            <div class="w-full h-2 rounded-full bg-surface-dim overflow-hidden">
+              <div id="dash-scheduler-bar" class="h-full rounded-full bg-vibe-purple transition-all duration-300" style="width: 0%;"></div>
+            </div>
+            <ul id="dash-scheduler-list" class="grid grid-cols-1 md:grid-cols-2 gap-2"></ul>
+          </section>
+
+          <!-- 5. Footer -->
+          <footer class="pt-2.5 border-t border-outline-soft/30 flex flex-wrap items-center justify-between gap-3 text-on-surface-variant">
+            <p class="font-body text-body-sm">
+              Planova &mdash; Plan Better. Stay Focused. Achieve More.
+            </p>
+            <p class="font-body text-body-sm flex flex-wrap items-center gap-2">
+              <span>Developed by <span class="text-on-surface font-medium">Deep Raj Gupta</span></span>
+              <span aria-hidden="true">&middot;</span>
+              <a href="mailto:deeprajgp25@gmail.com" class="text-accent-text hover:text-accent">deeprajgp25@gmail.com</a>
+              <span aria-hidden="true">&middot;</span>
+              <a href="https://github.com/DeepRajG25" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub" class="text-on-surface-variant hover:text-accent-text inline-flex items-center">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+                  <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/>
+                </svg>
+              </a>
+              <a href="https://www.linkedin.com/in/deep-raj-gupta/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" title="LinkedIn" class="text-on-surface-variant hover:text-accent-text inline-flex items-center">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+                  <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/>
+                </svg>
+              </a>
+            </p>
+          </footer>
+
+
+<section class="panel dash-feedback-card" id="dashboard-feedback-card" aria-labelledby="dash-feedback-heading">
+    <div class="dash-feedback-banner">
+        <div>
+            <h2 id="dash-feedback-heading" class="dash-feedback-title">Help Us Make Planova Better!</h2>
+            <p class="subtitle">Your feedback helps us improve Planova and build a better productivity experience.</p>
+        </div>
+        <div class="dash-feedback-actions">
+            <button type="button" id="dash-feedback-toggle-btn" class="btn-primary" aria-expanded="false" aria-controls="dash-feedback-panel">Give Feedback</button>
+            <a href="/feedback" id="dash-full-feedback-link" class="btn-secondary">Detailed Form</a>
+        </div>
+    </div>
+
+    <div id="dash-feedback-panel" class="dash-feedback-panel" style="display:none;">
+        <form id="dash-feedback-form" class="dash-feedback-form" novalidate>
+            <div class="dash-feedback-ratings-grid">
+                <div class="dash-feedback-rating-box">
+                    <span class="dash-feedback-rating-label">Overall Experience <span class="required-mark">*</span></span>
+                    <div class="star-rating-group dash-star-group" id="dash-overall-rating-group" data-field="overall_rating" role="radiogroup" aria-label="Overall Experience rating">
+                        {% for star in range(1, 6) %}
+                        <button type="button" class="star-btn" data-value="{{ star }}" role="radio" aria-checked="false" aria-label="{{ star }} star">
+                            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% for criterion in feedback_options.criteria %}
+                <div class="dash-feedback-rating-box">
+                    <span class="dash-feedback-rating-label">{{ criterion.label }} <span class="required-mark">*</span></span>
+                    <div class="star-rating-group dash-star-group" id="dash-{{ criterion.key }}-group" data-field="{{ criterion.key }}" role="radiogroup" aria-label="{{ criterion.label }} rating">
+                        {% for star in range(1, 6) %}
+                        <button type="button" class="star-btn" data-value="{{ star }}" role="radio" aria-checked="false" aria-label="{{ criterion.label }} {{ star }} star">
+                            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="feedback-bottom-grid">
+                <div>
+                    <span class="dash-feedback-rating-label" style="display:block; margin-bottom:0.45rem;">Would you recommend Planova? <span class="required-mark">*</span></span>
+                    <div class="radio-pill-group" id="dash-recommendation-group" role="radiogroup" aria-label="Would you recommend Planova?">
+                        {% for rec in feedback_options.recommendations %}
+                        <label class="choice-pill">
+                            <input type="radio" name="dash_recommendation" value="{{ rec }}">
+                            <span>{{ rec }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="anonymous-box">
+                    <label class="anonymous-toggle" for="dash-feedback-anonymous">
+                        <input type="checkbox" id="dash-feedback-anonymous" name="is_anonymous">
+                        <span>
+                            <strong>Submit anonymously</strong>
+                            <small>Hide your identity in admin feedback analytics.</small>
+                        </span>
+                    </label>
+                </div>
+            </div>
+
+            <div>
+                <label for="dash-feedback-suggestions" class="field-label-sm">Suggestions or Feature Requests (optional)</label>
+                <textarea id="dash-feedback-suggestions" name="suggestions" rows="2" maxlength="{{ feedback_options.max_suggestion_length }}" placeholder="Share quick thoughts to improve Planova..."></textarea>
+            </div>
+
+            <div class="feedback-submit-row">
+                <button type="submit" id="dash-feedback-submit-btn" class="btn-primary">Submit Feedback</button>
+            </div>
+        </form>
+    </div>
+</section>
+
+
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar (< 768px) -->
+  <nav aria-label="Mobile Navigation" class="md:hidden fixed bottom-3 inset-x-3 z-50 neu-md bg-surface rounded-full px-4 py-2 flex items-center justify-around">
+    <a href="/" aria-current="page" aria-label="Dashboard" class="neu-sm bg-vibe-purple text-white w-10 h-10 rounded-full inline-flex items-center justify-center">
+      <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">bar_chart</span>
+    </a>
+    <a href="/tasks" aria-label="Tasks" class="w-10 h-10 rounded-full inline-flex items-center justify-center text-on-surface-variant hover:text-accent-text">
+      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bolt</span>
+    </a>
+    <a href="/calendar" aria-label="Calendar" class="w-10 h-10 rounded-full inline-flex items-center justify-center text-on-surface-variant hover:text-accent-text">
+      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">calendar_today</span>
+    </a>
+    <a href="/feedback" aria-label="Feedback" class="w-10 h-10 rounded-full inline-flex items-center justify-center text-on-surface-variant hover:text-accent-text">
+      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chat_bubble_outline</span>
+    </a>
+    <a href="/profile" aria-label="Profile" class="w-10 h-10 rounded-full inline-flex items-center justify-center text-on-surface-variant hover:text-accent-text">
+      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">person_outline</span>
+    </a>
+    <button id="mobile-more-btn" type="button" aria-label="More navigation options" aria-controls="mobile-drawer-nav" aria-expanded="false" class="w-10 h-10 rounded-full inline-flex items-center justify-center text-on-surface-variant hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">more_horiz</span>
+    </button>
+  </nav>
+
+  <!-- Dashboard Task Details / Edit Modal -->
+  <div id="dash-task-modal" class="fixed inset-0 z-70 hidden items-center justify-center bg-shadow-ink/30 backdrop-blur-[2px] p-4" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="dash-modal-title">
+    <div class="neu-lg bg-surface rounded-xl w-full max-w-md p-6 flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h2 id="dash-modal-title" class="font-headline text-headline-md text-on-surface">Task Details</h2>
+        <button type="button" id="close-dash-modal" class="neu-sm bg-surface text-on-surface-variant hover:text-on-surface w-8 h-8 rounded-full inline-flex items-center justify-center text-lg" aria-label="Close">&times;</button>
+      </div>
+      <form id="dash-task-form" class="flex flex-col gap-3">
+        <input type="hidden" name="id">
+        <div class="flex flex-col gap-1">
+          <label for="dash-edit-title" class="font-label text-label-md text-on-surface-variant">Title *</label>
+          <input id="dash-edit-title" type="text" name="title" required class="neu-inset bg-surface-dim border-none rounded-DEFAULT px-3 py-2 text-body-md text-on-surface focus:ring-2 focus:ring-accent">
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label for="dash-edit-description" class="font-label text-label-md text-on-surface-variant">Description</label>
+          <textarea id="dash-edit-description" name="description" rows="2" class="neu-inset bg-surface-dim border-none rounded-DEFAULT px-3 py-2 text-body-md text-on-surface focus:ring-2 focus:ring-accent"></textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="flex flex-col gap-1">
+            <label for="dash-edit-priority" class="font-label text-label-md text-on-surface-variant">Priority</label>
+            <select id="dash-edit-priority" name="priority" class="neu-inset bg-surface-dim border-none rounded-DEFAULT px-3 py-2 text-body-md text-on-surface focus:ring-2 focus:ring-accent">
+              <option value="Critical">Critical (P1)</option>
+              <option value="High">High (P2)</option>
+              <option value="Medium">Medium (P3)</option>
+              <option value="Low">Low (P4)</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="dash-edit-status" class="font-label text-label-md text-on-surface-variant">Status</label>
+            <select id="dash-edit-status" name="status" class="neu-inset bg-surface-dim border-none rounded-DEFAULT px-3 py-2 text-body-md text-on-surface focus:ring-2 focus:ring-accent">
+              <option value="Pending">Pending</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Completed">Completed</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="flex flex-col gap-1">
+            <label for="dash-edit-category" class="font-label text-label-md text-on-surface-variant">Category</label>
+            <select id="dash-edit-category" name="category" class="neu-inset bg-surface-dim border-none rounded-DEFAULT px-3 py-2 text-body-md text-on-surface focus:ring-2 focus:ring-accent">
+              <option value="Academics">Academics</option>
+              <option value="Personal">Personal</option>
+              <option value="Work">Work</option>
+              <option value="Projects">Projects</option>
+              <option value="Health">Health</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="dash-edit-deadline" class="font-label text-label-md text-on-surface-variant">Deadline Date</label>
+            <input id="dash-edit-deadline" type="date" name="deadline" class="neu-inset bg-surface-dim border-none rounded-DEFAULT px-3 py-2 text-body-md text-on-surface focus:ring-2 focus:ring-accent">
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button type="button" id="cancel-dash-modal" class="neu-sm bg-surface text-on-surface-variant hover:text-on-surface px-4 py-2 rounded-full font-label text-label-md">Cancel</button>
+          <button type="submit" class="neu-sm bg-black text-white hover:bg-on-surface px-5 py-2 rounded-full font-label text-label-md">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
+
+  <script>
+    (function () {
+      const dateEl = document.getElementById('current-date');
+      if (dateEl) {
+        dateEl.textContent = new Date().toLocaleDateString(undefined, {
+          weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+        });
+      }
+
+      // Touch-friendly access to the full navigation on mobile screens.
+      const moreBtn = document.getElementById('mobile-more-btn');
+      const mobileDrawer = document.getElementById('mobile-drawer-nav');
+      if (moreBtn && mobileDrawer) {
+        function setDrawerOpen(open) {
+          mobileDrawer.hidden = !open;
+          moreBtn.setAttribute('aria-expanded', String(open));
+        }
+        moreBtn.addEventListener('click', function () {
+          const opening = mobileDrawer.hidden;
+          setDrawerOpen(opening);
+          if (opening) mobileDrawer.querySelector('a')?.focus();
+        });
+        document.addEventListener('keydown', function (event) {
+          if (event.key === 'Escape' && !mobileDrawer.hidden) {
+            setDrawerOpen(false);
+            moreBtn.focus();
+          }
+        });
+        const desktop = window.matchMedia('(min-width: 768px)');
+        desktop.addEventListener('change', function (event) {
+          if (event.matches) setDrawerOpen(false);
+        });
+      }
+
+      // Toast helper
+      const POPUP_ICONS = {
+        success: '<span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>',
+        error: '<span class="material-symbols-outlined text-[18px]" aria-hidden="true">error</span>',
+        warning: '<span class="material-symbols-outlined text-[18px]" aria-hidden="true">warning</span>',
+        info: '<span class="material-symbols-outlined text-[18px]" aria-hidden="true">info</span>',
+      };
+      window.showToast = function (message, type = 'info', options = {}) {
+        const container = document.getElementById('toast-container');
+        if (!container) return null;
+        const normalizedType = ['success', 'error', 'warning', 'info'].includes(type) ? type : 'info';
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${normalizedType}`;
+        toast.setAttribute('role', normalizedType === 'error' || normalizedType === 'warning' ? 'alert' : 'status');
+        toast.innerHTML = `<span class="toast-icon">${POPUP_ICONS[normalizedType]}</span><span class="toast-message">${String(message)}</span>`;
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'toast-dismiss';
+        closeBtn.setAttribute('aria-label', 'Dismiss notification');
+        closeBtn.innerHTML = '&times;';
+        const dismiss = () => {
+          if (toast.dataset.dismissing) return;
+          toast.dataset.dismissing = '1';
+          toast.classList.add('toast-hide');
+          setTimeout(() => toast.remove(), 220);
+        };
+        closeBtn.addEventListener('click', dismiss);
+        toast.appendChild(closeBtn);
+        container.appendChild(toast);
+        const duration = options.duration !== undefined ? Number(options.duration) : (normalizedType === 'error' ? 4500 : 3000);
+        if (duration > 0) setTimeout(dismiss, duration);
+        return toast;
+      };
+    })();
+  </script>
+  <script src="{{ url_for('static', filename='js/theme.js') }}" data-authenticated="{{ '1' if g.current_user else '0' }}"></script>
+  <script src="{{ url_for('static', filename='js/date-format.js') }}"></script>
+  {% if g.current_user %}
+  <script src="{{ url_for('static', filename='js/notifications.js') }}"></script>
+  {% endif %}
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>

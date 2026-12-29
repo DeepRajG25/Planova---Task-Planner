@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}People &amp; Connections – Planova{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="welcome">People &amp; Connections</h1>
+        <p class="subtitle">Find other Planova users, manage connection requests, and view your connections.</p>
+    </div>
+</div>
+
+<!-- Find People Section -->
+<section class="panel" id="find-people-section">
+    <div class="panel-header-row">
+        <h2 class="panel-title">Find People</h2>
+    </div>
+    <div class="filter-row" style="margin-bottom: 1rem;">
+        <input type="search" id="people-search-input" placeholder="Search by username or display name..." aria-label="Search people by username or display name">
+    </div>
+    <div id="people-loading" class="loading-state" style="display:none;">Searching Planova users...</div>
+    <div id="people-results-grid" class="conn-grid"></div>
+    <p id="people-empty-msg" class="empty-state" style="display:none;">No matching Planova users found.</p>
+</section>
+
+<!-- Pending Connection Requests -->
+<section class="conn-requests-two-col" id="connection-requests-section">
+    <div class="panel">
+        <div class="panel-header-row">
+            <h2 class="panel-title">Incoming Requests</h2>
+            <span id="incoming-count-badge" class="badge">0</span>
+        </div>
+        <div id="incoming-requests-list" class="conn-req-list"></div>
+        <p id="incoming-empty-msg" class="empty-state" style="display:none;">No incoming connection requests.</p>
+    </div>
+
+    <div class="panel">
+        <div class="panel-header-row">
+            <h2 class="panel-title">Outgoing Requests</h2>
+            <span id="outgoing-count-badge" class="badge">0</span>
+        </div>
+        <div id="outgoing-requests-list" class="conn-req-list"></div>
+        <p id="outgoing-empty-msg" class="empty-state" style="display:none;">No pending outgoing requests.</p>
+    </div>
+</section>
+
+<!-- My Connections Panel -->
+<section class="panel" id="my-connections-section">
+    <div class="panel-header-row">
+        <div class="notif-header-title-group">
+            <h2 class="panel-title">My Connections</h2>
+            <span id="connections-count-badge" class="badge conn-badge-connected">0</span>
+        </div>
+        <input type="search" id="connections-search-input" class="conn-filter-input" placeholder="Filter connected people..." aria-label="Search my connections">
+    </div>
+    <div id="my-connections-grid" class="conn-grid"></div>
+    <p id="connections-empty-msg" class="empty-state" style="display:none;">You have no connections yet. Search above to connect with people.</p>
+</section>
+
+<!-- Public Profile Modal -->
+<div id="public-profile-modal" class="modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="pub-profile-name">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h2 id="pub-profile-modal-title">Public Profile</h2>
+            <button type="button" id="close-pub-profile-btn" class="icon-btn" aria-label="Close">&times;</button>
+        </div>
+        <div class="pub-profile-body">
+            <img id="pub-profile-avatar" src="" alt="User avatar" class="pub-profile-avatar">
+            <div class="pub-profile-info">
+                <h3 id="pub-profile-name"></h3>
+                <p id="pub-profile-username" class="subtitle"></p>
+                <div id="pub-profile-badges" class="pub-profile-badges"></div>
+                <p id="pub-profile-meta" class="subtitle" style="margin-top:0.45rem;"></p>
+            </div>
+        </div>
+        <div id="pub-profile-actions" class="modal-actions" style="margin-top:1.15rem;">
+            <button type="button" id="dismiss-pub-profile-btn" class="btn-secondary">Close</button>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/connections.js') }}"></script>
+{% endblock %}

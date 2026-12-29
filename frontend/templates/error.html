@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ status_code }} – {{ title }} – Planova{% endblock %}
+
+{% block content %}
+<section class="panel error-panel">
+    <div class="error-code">{{ status_code }}</div>
+    <h1 class="welcome">{{ title }}</h1>
+    <p class="subtitle">{{ message }}</p>
+    <div class="quick-actions" style="margin-top: 1.25rem; justify-content: center;">
+        <a href="/" class="btn-primary">Return to Dashboard</a>
+    </div>
+</section>
+{% endblock %}
