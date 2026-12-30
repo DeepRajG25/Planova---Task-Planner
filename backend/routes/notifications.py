@@ -62,7 +62,7 @@ def cron_sync():
     """Scheduled webhook/cron endpoint for background deadline & birthday notification sync."""
     cron_secret = (os.getenv('CRON_SECRET') or '').strip()
     auth_header = (request.headers.get('Authorization') or '').strip()
-    token_ok = bool(cron_secret and auth_header == f'Bearer {cron_secret}' and hmac.compare_digest(auth_header, f'Bearer {cron_secret}'))
+    token_ok = bool(cron_secret and hmac.compare_digest(auth_header.encode(), f'Bearer {cron_secret}'.encode()))
 
     if not token_ok:
         if g.current_user is None:

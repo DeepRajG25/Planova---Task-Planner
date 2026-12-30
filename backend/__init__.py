@@ -7,7 +7,7 @@ from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import generate_password_hash
-from .config import Config
+from .config import Config, configure_deployment
 from .errors import register_error_handlers
 
 db = SQLAlchemy()
@@ -26,12 +26,8 @@ def create_app(test_config: dict | None = None):
     if test_config:
         app.config.update(test_config)
 
-    # Prevent silent reliance on ephemeral/read-only SQLite in Vercel production
-    db_uri = app.config.get('SQLALCHEMY_DATABASE_URI', '')
-    if os.getenv('VERCEL') and not test_config and db_uri.startswith('sqlite:///'):
-        raise RuntimeError(
-            'DATABASE_URL must be configured to a persistent PostgreSQL database when running on Vercel.'
-        )
+    configure_deployment(app)
+    db_uri = str(app.config.get('SQLALCHEMY_DATABASE_URI', ''))
 
     # Ensure local SQLite instance directory exists (skipped when non-local or read-only)
     if db_uri.startswith('sqlite:///') and not os.getenv('VERCEL'):
@@ -88,6 +84,20 @@ def create_app(test_config: dict | None = None):
     @app.route('/api/health', methods=['GET'])
     def health_check():
         return {'status': 'ok'}, 200
+
+    @app.route('/api/ready', methods=['GET'])
+    def readiness_check():
+        from sqlalchemy import text
+        from sqlalchemy.exc import SQLAlchemyError
+        try:
+            # Verify connectivity and that the expected deployment migration ran.
+            revisions = db.session.execute(text('SELECT version_num FROM alembic_version')).scalars().all()
+            if revisions != ['7b8c9d0e1f20']:
+                return {'status': 'migration_required'}, 503
+        except SQLAlchemyError:
+            db.session.rollback()
+            return {'status': 'database_unavailable'}, 503
+        return {'status': 'ready'}, 200
 
     # CLI helpers for manual Super Admin provisioning (no hardcoded credentials)
     @app.cli.command('promote-admin')

@@ -530,6 +530,7 @@ class CollabSpaceFile(db.Model):
     stored_filename = db.Column(db.String(120), unique=True, nullable=False)
     mime_type = db.Column(db.String(120), nullable=False)
     size_bytes = db.Column(db.Integer, nullable=False)
+    file_data = db.deferred(db.Column(db.LargeBinary, nullable=True))
     is_hidden = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     created_at = db.Column(db.DateTime, default=utcnow_naive, nullable=False)
 

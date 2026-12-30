@@ -1,6 +1,7 @@
 """Unified business logic for Planova CollabSpace (communities, feeds, tasks, projects, files, polls, moderation)."""
 
 import json
+from io import BytesIO
 import os
 import re
 import uuid
@@ -82,6 +83,10 @@ ALLOWED_MIME_PREFIXES_OR_VALUES = set(ALLOWED_FILE_EXTENSIONS.values()) | {
 }
 
 
+def _max_file_bytes() -> int:
+    return 4 * 1024 * 1024 if os.getenv('VERCEL') else MAX_FILE_BYTES
+
+
 def get_collabspace_options() -> dict:
     return {
         'space_categories': list(SPACE_CATEGORIES),
@@ -91,7 +96,7 @@ def get_collabspace_options() -> dict:
         'project_statuses': list(PROJECT_STATUSES),
         'roles': list(ROLES),
         'allowed_extensions': sorted(ALLOWED_FILE_EXTENSIONS.keys()),
-        'max_file_mb': MAX_FILE_BYTES // (1024 * 1024),
+        'max_file_mb': _max_file_bytes() // (1024 * 1024),
     }
 
 
@@ -99,6 +104,17 @@ def _upload_dir() -> str:
     base = os.path.join(current_app.instance_path, 'collabspace_uploads')
     os.makedirs(base, exist_ok=True)
     return base
+
+
+def _remove_legacy_file(record) -> None:
+    # Hosted files live in PostgreSQL; never write to the Vercel filesystem.
+    if os.getenv('VERCEL') or record.file_data is not None:
+        return
+    path = os.path.join(_upload_dir(), os.path.basename(record.stored_filename))
+    try:
+        os.remove(path)
+    except OSError:
+        pass
 
 
 def _slugify(name: str) -> str:
@@ -517,14 +533,8 @@ def delete_space(user_id: int, space_id: int) -> None:
     space, mem = _require_role(space_id, user_id, 'owner')
     # Clean up uploaded physical files
     files = CollabSpaceFile.query.filter_by(space_id=space.id).all()
-    up_dir = _upload_dir()
     for f in files:
-        fpath = os.path.join(up_dir, os.path.basename(f.stored_filename))
-        if os.path.exists(fpath):
-            try:
-                os.remove(fpath)
-            except OSError:
-                pass
+        _remove_legacy_file(f)
     db.session.delete(space)
     db.session.commit()
 
@@ -1047,12 +1057,13 @@ def upload_space_file(user_id: int, space_id: int, file_storage, post_id: int | 
             f'Unsupported file type "{ext}". Allowed: {", ".join(sorted(ALLOWED_FILE_EXTENSIONS.keys()))}',
             400,
         )
-    content = file_storage.read()
+    limit = _max_file_bytes()
+    content = file_storage.read(limit + 1)
     size = len(content)
     if size == 0:
         raise AppError('Uploaded file is empty.', 400)
-    if size > MAX_FILE_BYTES:
-        raise AppError(f'File exceeds maximum allowed size of {MAX_FILE_BYTES // (1024 * 1024)} MB.', 400)
+    if size > limit:
+        raise AppError(f'File exceeds maximum allowed size of {limit // (1024 * 1024)} MB.', 400)
 
     mime = (file_storage.mimetype or ALLOWED_FILE_EXTENSIONS[ext]).lower()
     if mime not in ALLOWED_MIME_PREFIXES_OR_VALUES:
@@ -1065,10 +1076,6 @@ def upload_space_file(user_id: int, space_id: int, file_storage, post_id: int | 
             raise AppError('Associated post not found in this space.', 404)
 
     stored_name = f'{uuid.uuid4().hex}{ext}'
-    dest_path = os.path.join(_upload_dir(), stored_name)
-    with open(dest_path, 'wb') as out:
-        out.write(content)
-
     record = CollabSpaceFile(
         space_id=space_id,
         post_id=post_id,
@@ -1077,6 +1084,7 @@ def upload_space_file(user_id: int, space_id: int, file_storage, post_id: int | 
         stored_filename=stored_name,
         mime_type=canonical_mime,
         size_bytes=size,
+        file_data=content,
     )
     db.session.add(record)
     db.session.flush()
@@ -1085,11 +1093,15 @@ def upload_space_file(user_id: int, space_id: int, file_storage, post_id: int | 
     return _file_to_dict(record)
 
 
-def get_authorized_file_path(user_id: int, file_id: int) -> tuple[CollabSpaceFile, str]:
+def get_authorized_file_path(user_id: int, file_id: int) -> tuple[CollabSpaceFile, str | BytesIO]:
     record = db.session.get(CollabSpaceFile, file_id)
     if not record or record.is_hidden:
         raise AppError('File not found.', 404)
     _require_member(record.space_id, user_id)
+    if record.file_data is not None:
+        return record, BytesIO(record.file_data)
+    if os.getenv('VERCEL'):
+        raise AppError('Legacy file must be imported into the database before download.', 404)
     safe_base = os.path.basename(record.stored_filename)
     full_path = os.path.abspath(os.path.join(_upload_dir(), safe_base))
     if not full_path.startswith(os.path.abspath(_upload_dir())):
@@ -1106,12 +1118,7 @@ def delete_space_file(user_id: int, file_id: int) -> None:
     _, mem = _require_member(record.space_id, user_id)
     if record.uploaded_by_id != user_id and ROLE_RANK.get(mem.role, 0) < ROLE_RANK['moderator']:
         raise AppError('You do not have permission to delete this file.', 403)
-    full_path = os.path.join(_upload_dir(), os.path.basename(record.stored_filename))
-    if os.path.exists(full_path):
-        try:
-            os.remove(full_path)
-        except OSError:
-            pass
+    _remove_legacy_file(record)
     db.session.delete(record)
     db.session.commit()
 

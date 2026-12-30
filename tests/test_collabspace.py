@@ -5,7 +5,7 @@ import unittest
 from datetime import date, timedelta
 
 from backend import create_app, db
-from backend.models import Notification, Task, User
+from backend.models import CollabSpaceFile, Notification, Task, User
 
 
 class CollabSpaceTestCase(unittest.TestCase):
@@ -152,6 +152,8 @@ class CollabSpaceTestCase(unittest.TestCase):
         )
         self.assertEqual(good.status_code, 201)
         fid = good.get_json()['id']
+        with self.app.app_context():
+            self.assertEqual(db.session.get(CollabSpaceFile, fid).file_data, b'%PDF-1.4 sample')
         dl = self.client.get(f'/api/collabspace/files/{fid}/download')
         self.assertEqual(dl.status_code, 200)
         self.assertIn(b'%PDF-1.4', dl.data)

@@ -92,8 +92,8 @@ Planova---Task-Planner/
 │   │   ├── img/                 # planova-logo.svg & avatars/avatar-01..15.svg
 │   │   └── js/                  # theme, date-format, notifications, dashboard, tasks, scheduler, collabspace_*, calendar, connections, feedback, profile, admin_*
 │   └── templates/               # base, login, dashboard, tasks, scheduler, calendar, connections, feedback, profile, error, collabspace/*, admin/*
-├── migrations/versions/         # Non-destructive Alembic schema migrations (17 revisions)
-├── tests/                       # 76 automated tests across 17 test modules
+├── migrations/versions/         # Alembic schema migrations
+├── tests/                       # Automated regression tests
 ├── .env.example                 # Safe environment variable template
 ├── .vercelignore                # Excludes venv, .env, instance/, tests/ from Vercel bundle
 ├── requirements.txt             # Points to backend/requirements.txt
@@ -111,7 +111,7 @@ Planova---Task-Planner/
 python -m venv venv
 .\venv\Scripts\Activate.ps1        # macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
-Copy-Item .env.example .env       # macOS/Linux: cp .env.example .env
+if (!(Test-Path .env)) { Copy-Item .env.example .env } # Never overwrite an existing configuration
 ```
 
 ### 2. Initialize Database & Run
@@ -148,6 +148,7 @@ flask revoke-admin <username>
 | `FLASK_ENV` | No | `development` | Set `production` on Vercel |
 | `SESSION_COOKIE_SECURE` | No | `0` (`1` in prod) | Enforces HTTPS-only cookies |
 | `CORS_ORIGINS` | No | Empty | Comma-separated allowed origins |
+| `CRON_SECRET` | Hosted cron | Empty | Random secret for the notification scheduler; server-side only |
 
 ---
 
@@ -159,7 +160,7 @@ flask revoke-admin <username>
 | Group | Endpoints |
 | :--- | :--- |
 | **Auth** | `POST /api/auth/register`, `POST /api/auth/login`, `GET/POST /api/auth/logout` |
-| **Health & Summary** | `GET /api/health`, `GET /summary` |
+| **Health & Summary** | `GET /api/health`, `GET /api/ready` (database and migration readiness), `GET /summary` |
 | **Tasks** | `GET /api/tasks/categories`, `GET/POST /api/tasks/`, `PATCH/DELETE /api/tasks/<id>` |
 | **Scheduler** | `GET /scheduler`, `GET /api/scheduler/options`, `GET /api/scheduler/overview`, `GET/POST /api/scheduler/routines`, `GET/PATCH/DELETE /api/scheduler/routines/<id>`, `POST /api/scheduler/routines/<id>/pause`, `POST /api/scheduler/routines/<id>/resume`, `POST /api/scheduler/routines/bulk`, `GET /api/scheduler/occurrences`, `PATCH /api/scheduler/occurrences/<id>`, `POST /api/scheduler/occurrences/<id>/complete`, `POST /api/scheduler/occurrences/<id>/skip`, `POST /api/scheduler/occurrences/<id>/reset`, `GET /api/scheduler/meals/weekly` |
 | **CollabSpace** | `GET /collabspace`, `GET /collabspace/<id>`, `GET /api/collabspace/overview`, `GET /api/collabspace/discover`, `GET /api/collabspace/files`, `GET/POST /api/collabspace/spaces`, `GET/PATCH/DELETE /api/collabspace/spaces/<id>`, join requests, members & roles, posts/pin/acknowledge/comments, file upload/download/delete, polls/vote/close, projects, shared tasks & `add-to-my-tasks`, reports & moderation |
@@ -178,7 +179,7 @@ flask revoke-admin <username>
 ## 🧪 Testing
 
 ```powershell
-# Run full automated suite (76 tests across 17 modules)
+# Run full automated suite
 .\venv\Scripts\python.exe -m unittest discover -s tests -v
 
 # Syntax & lint verification
@@ -192,13 +193,52 @@ ruff check --no-cache api backend tests
 
 [vercel.json](vercel.json) serves `frontend/static/**` via `@vercel/static` (with `/favicon.ico` and cache headers) and routes all dynamic routes to [api/index.py](api/index.py) via `@vercel/python`.
 
-1. **Provision PostgreSQL** (Neon, Supabase, etc.) — Vercel's serverless filesystem is read-only/ephemeral, so SQLite cannot persist in production (`backend/__init__.py` blocks SQLite if `VERCEL=1`). *(Note: CollabSpace file uploads are stored locally under `instance/collabspace_uploads/`, so persistent production file sharing on serverless hosts requires external object storage.)*
-2. **Set Vercel Environment Variables:** `SECRET_KEY`, `DATABASE_URL` (`postgresql://...?sslmode=require`), `FLASK_ENV=production`, `SESSION_COOKIE_SECURE=1`.
-3. **Run Production Migrations:**
-   ```bash
-   DATABASE_URL="postgresql://..." FLASK_APP=backend:create_app flask db upgrade
-   ```
-4. **Deploy:** Connect your GitHub repo in Vercel or run `vercel --prod`.
+### 1. Create the Supabase database
+
+Create a Supabase project. In **Connect**, copy the shared transaction pooler URI (port `6543`) for Vercel and the session pooler URI (port `5432`) for manual migrations. Replace the password placeholder with the URL-encoded database password, and include `sslmode=require`. The exact host and username come from your Supabase project; do not guess them. Use the database owner supplied by Supabase for this deployment.
+
+Planova uses its existing Flask login, not Supabase Auth or the public Data API. Do not expose database credentials or service keys to the browser. The latest PostgreSQL migration enables row-level security and revokes anonymous/authenticated table access; disable the Data API in Supabase if the project is dedicated to Planova and does not need it.
+
+### 2. Run migrations from a private terminal
+
+Generate two independent random secrets using `python -c "import secrets; print(secrets.token_hex(32))"` (run twice). Save one as `SECRET_KEY` and one as `CRON_SECRET` privately. In a fresh Windows Command Prompt, run:
+
+```cmd
+venv\Scripts\activate.bat
+pip install -r requirements.txt
+set "FLASK_APP=backend:create_app"
+set "FLASK_ENV=production"
+set "PLANOVA_DISABLE_SCHEDULER=1"
+set /p "DATABASE_URL=Paste the Supabase session pooler URI: "
+set /p "SECRET_KEY=Paste your generated application secret: "
+python -m flask db upgrade
+python -m flask db current
+```
+
+The expected migration head is `7b8c9d0e1f20`. Close this terminal after database administration; this keeps cloud environment variables separate from local development. Migrate before every deployment that adds schema changes, after backing up the target database. Never use `db stamp` to pretend an empty database is migrated. Your SQLite accounts and tasks are not copied by schema migrations; existing data needs a separate, verified migration/import if desired.
+
+### 3. Configure Vercel
+
+Import the GitHub repository, choose the repository root (`.`), and leave build/install overrides unset. The existing Vercel routes serve static files and the Flask API together; `.python-version` pins Python 3.12. Choose the closest function region to Supabase. Set these server-side environment variables for Production; use separate credentials for Preview if enabling previews.
+
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | Supabase **transaction** pooler URI (port `6543`, TLS required) |
+| `SECRET_KEY` | Generated random application secret (32+ characters) |
+| `FLASK_ENV` | `production` |
+| `SESSION_COOKIE_SECURE` | `1` |
+| `CRON_SECRET` | Separate generated random cron secret |
+
+Deploy from the Vercel dashboard. Open `/api/health` (HTTP 200) and `/api/ready` (HTTP 200, `ready`) on the deployed domain, then register/login, create a task, test calendar and CollabSpace uploads/downloads, and check notification cron logs. To promote the first admin after registering, use the same session-pooler migration terminal configuration and `python -m flask promote-admin USERNAME`.
+
+### 4. Hosted limitations
+
+- Local SQLite remains supported. The Vercel app requires PostgreSQL, secure session cookies and a strong secret; it uses a bounded SQLAlchemy connection pool.
+- New CollabSpace attachments persist in PostgreSQL instead of Vercel's temporary filesystem. The hosted upload limit is 4 MiB; local uploads retain the 5 MiB limit. Legacy local attachments are readable locally but need an explicit import before cloud use. For large-scale file sharing, use private object storage and signed direct uploads rather than large database blobs.
+- The scheduled notification cron defaults to daily at midnight UTC for Hobby compatibility. On a plan supporting hourly cron, restore `0 * * * *` in `vercel.json` and redeploy. Scheduled notifications/broadcasts can be delayed until the next cron run; foreground sync remains available where implemented.
+- Keep `.env` and Vercel environment exports private. If any secret was committed previously, rotate it before deployment; deleting a file does not erase Git history.
+
+Official references: [Supabase database connections](https://supabase.com/docs/guides/database/connecting-to-postgres), [Supabase row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security), [Vercel Python runtime](https://vercel.com/docs/functions/runtimes/python), and [Vercel Function limits](https://vercel.com/docs/functions/limitations).
 
 ---
 
